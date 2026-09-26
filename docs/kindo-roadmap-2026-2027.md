@@ -49,7 +49,7 @@
 
 ### Infra / backend
 - Поднять VPS + PostgreSQL + Docker
-- Настро��ть домен + Let's Encrypt + HTTPS on VPS
+- Настроить домен + Let's Encrypt + HTTPS on VPS
 - Обновить `baseUrl` в клиенте
 - Go skeleton: net/http + ServeMux + /health
 - Миграции golang-migrate + users table
