@@ -1,3 +1,4 @@
+```mermaid
 erDiagram
 
     USERS {
@@ -111,3 +112,4 @@ erDiagram
     USERS ||--o{ WISHES : creates
     USERS ||--o{ POINTS_TRANSACTIONS : receives
     PERIODS ||--o{ TASKS : includes
+```
