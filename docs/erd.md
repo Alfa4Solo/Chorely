@@ -1,16 +1,16 @@
 erDiagram
 
-USERS {
-    int user_id PK "Уникальный идентификатор"
-    string email UK "Email для входа"
-    bool email_verified "Подтверждён ли email"
-    string name
-    string surname
-    string phone
-    int role_id FK "Ссылка на роль"
-    int family_group_id FK "Ссылка на семью"
-    datetime created_at
-}
+    USERS {
+        int user_id PK "Уникальный идентификатор"
+        string email UK "Email для входа"
+        bool email_verified "Подтверждён ли email"
+        string name
+        string surname
+        string phone
+        int role_id FK "Ссылка на роль"
+        int family_group_id FK "Ссылка на семью"
+        datetime created_at
+    }
     ROLES {
         int role_id PK
         string code "parent или child"
