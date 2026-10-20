@@ -6,9 +6,8 @@ erDiagram
         string email UK "Email для входа"
         bool email_verified "Подтверждён ли email"
         string name
-        string surname
-        string phone
         int role_id FK "Ссылка на роль"
+        string roleDisplayName
         int family_group_id FK "Ссылка на семью"
         datetime created_at
     }
@@ -21,6 +20,8 @@ erDiagram
         int family_group_id PK
         string name "Название семьи"
         int owner_user_id FK "Владелец для передачи прав"
+        string invite_code UK "8 символов base32, для входа"
+        datetime invite_code_updated_at "Дата последней смены кода"
         datetime created_at
     }
 
