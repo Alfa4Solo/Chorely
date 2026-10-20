@@ -1,0 +1,37 @@
+get:
+  operationId: getFamilyMembers
+  summary: Получить членов семьи пользователя
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      description: ID семьи
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "200":
+      description: Члены семьи
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "../components/schemas/UserResponse.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      description: Вы не состоите в этой семье
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/Error.yaml"
+    "404":
+      description: Семья не найдена
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/Error.yaml"

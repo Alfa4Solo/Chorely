@@ -1,0 +1,38 @@
+get:
+  operationId: getUserProfile
+  summary: Получить профиль текущего пользователя, проверка валидности JWT
+  tags: [User]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: Профиль
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/UserResponse.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+patch:
+  operationId: patchUserProfile
+  summary: Обновление полей в таблице пользователей
+  tags: [User]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/PatchUser.yaml"
+  responses:
+    "200":
+      description: Пользователь обновлён
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/UserResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"

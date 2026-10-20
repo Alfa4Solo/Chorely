@@ -1,0 +1,8 @@
+get:
+  operationId: healthCheck
+  summary: Проверка работоспособности сервиса
+  responses:
+    "200":
+      description: Сервис работает
+    "503":
+      description: Сервис не работает

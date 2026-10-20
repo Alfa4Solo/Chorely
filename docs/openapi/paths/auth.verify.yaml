@@ -1,0 +1,25 @@
+post:
+  operationId: verifyMagicLink
+  summary: Обменять токен из письма на сессию
+  tags: [Auth]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/VerifyRequest.yaml"
+  responses:
+    "200":
+      description: Успешный вход
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/AuthTokens.yaml"
+    "401":
+      description: Токен неверный, просрочен или уже использован
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/Error.yaml"
+    "429":
+      $ref: "../components/responses/TooManyRequests.yaml"

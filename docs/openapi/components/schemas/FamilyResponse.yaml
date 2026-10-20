@@ -1,0 +1,18 @@
+type: object
+required: [familyGroupId, name, ownerId, inviteCode]
+properties:
+  familyGroupId:
+    type: integer
+    format: int64
+  name:
+    type: string
+  ownerId:
+    type: integer
+    format: int64
+  inviteCode:
+    type: string
+    description: 8-символьный код для приглашения
+    example: "A1B2C3D4"
+  createdAt:
+    type: string
+    format: date-time

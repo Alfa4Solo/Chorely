@@ -1,0 +1,27 @@
+type: object
+required: [userId, email, name, role]
+properties:
+  userId:
+    type: integer
+    format: int64
+  email:
+    type: string
+    format: email
+    description: Email пользователя
+  name:
+    type: string
+    description: Имя пользователя
+  role:
+    type: string
+    enum: [parent, child]
+  roleDisplayName:
+    type: string
+    nullable: true
+    description: Мама, Папа, Сын
+  familyGroupId:
+    type: integer
+    format: int64
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time

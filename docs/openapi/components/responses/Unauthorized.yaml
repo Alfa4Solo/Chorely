@@ -1,0 +1,5 @@
+description: JWT невалиден или истёк
+content:
+  application/json:
+    schema:
+      $ref: "../schemas/Error.yaml"

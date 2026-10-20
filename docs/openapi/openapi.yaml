@@ -1,0 +1,74 @@
+openapi: "3.0.3"
+info:
+  title: KinDo
+  description: |
+    API overview to **Lopushok52** & **MiLissa1414**
+    ---
+  version: 1.0.0
+  contact:
+    name: Alfa4Solo
+    url: https://t.me/Alfa4Solo
+    email: malashkinivan@yandex.ru
+servers:
+  - url: http://localhost:8080/api
+    description: Локальная разработка
+tags:
+  - name: Auth
+    description: Вход и регистрация по magic link
+  - name: Family
+    description: Доступ к членам семьи
+  - name: User
+    description: Доступ к профилю пользователя
+  - name: Tasks
+    description: Доступ к задачам пользователя
+
+paths:
+  /health:
+    $ref: "./paths/health.yaml"
+  /auth/magic-link:
+    $ref: "./paths/auth.login.yaml"
+  /auth/verify:
+    $ref: "./paths/auth.verify.yaml"
+  /auth/me:
+    $ref: "./paths/auth.me.yaml"
+  /families:
+    $ref: "./paths/families.yaml"
+  /families/join:
+    $ref: "./paths/families.join.yaml"
+  /families/{familyGroupId}/members:
+    $ref: "./paths/families.familyGroupId.members.yaml"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: "./components/securitySchemes/BearerAuth.yaml"
+  responses:
+    BadRequest:
+      $ref: "./components/responses/BadRequest.yaml"
+    Unauthorized:
+      $ref: "./components/responses/Unauthorized.yaml"
+    Forbidden:
+      $ref: "./components/responses/Forbidden.yaml"
+    NotFound:
+      $ref: "./components/responses/NotFound.yaml"
+    TooManyRequests:
+      $ref: "./components/responses/TooManyRequests.yaml"
+  schemas:
+    MagicLinkRequest:
+      $ref: "./components/schemas/MagicLinkRequest.yaml"
+    VerifyRequest:
+      $ref: "./components/schemas/VerifyRequest.yaml"
+    AuthTokens:
+      $ref: "./components/schemas/AuthTokens.yaml"
+    PatchUser:
+      $ref: "./components/schemas/PatchUser.yaml"
+    CreateFamilyRequest:
+      $ref: "./components/schemas/CreateFamilyRequest.yaml"
+    JoinFamilyRequest:
+      $ref: "./components/schemas/JoinFamilyRequest.yaml"
+    Error:
+      $ref: "./components/schemas/Error.yaml"
+    UserResponse:
+      $ref: "./components/schemas/UserResponse.yaml"
+    FamilyResponse:
+      $ref: "./components/schemas/FamilyResponse.yaml"

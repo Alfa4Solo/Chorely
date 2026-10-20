@@ -1,0 +1,9 @@
+type: object
+required: [code, message]
+properties:
+  code:
+    type: string
+    example: EXAMPLE_ERROR
+  message:
+    type: string
+    example: Ошибочная ошибка
