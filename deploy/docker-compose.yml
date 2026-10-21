@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kindo}
       POSTGRES_USER: ${POSTGRES_USER:-kindo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the repository root .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kindo}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -34,7 +34,6 @@ services:
 
   migrate:
     image: migrate/migrate:v4.18.2
-    profiles: ["migrations"]
     restart: "no"
     command:
       - "-path=/migrations"
@@ -51,6 +50,7 @@ services:
     profiles: ["docs"]
     restart: unless-stopped
     environment:
+      BASE_URL: /docs
       SWAGGER_JSON: /openapi/openapi.yaml
     volumes:
       - ../docs/openapi:/openapi:ro
