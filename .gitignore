@@ -36,3 +36,6 @@ google-services.json
 #Postman
 *.postman
 *postman
+
+# Deployment secrets
+.env
