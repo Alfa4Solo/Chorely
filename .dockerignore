@@ -1,0 +1,12 @@
+.git
+.gitignore
+docs
+.data
+*.md
+*.log
+docker-compose*.yml
+.env
+.env.*
+deploy
+**/node_modules
+**/*.test.go
