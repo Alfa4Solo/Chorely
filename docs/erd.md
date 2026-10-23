@@ -2,32 +2,32 @@
 erDiagram
 
     USERS {
-        int user_id PK "Уникальный идентификатор"
+        bigint user_id PK "Уникальный идентификатор"
         string email UK "Email для входа"
         bool email_verified "Подтверждён ли email"
         string name
-        int role_id FK "Ссылка на роль"
-        string roleDisplayName
-        int family_group_id FK "Ссылка на семью"
-        datetime created_at
+        bigint role_id FK "Ссылка на роль"
+        string role_display_name "Отображаемое имя роли"
+        bigint family_group_id FK "Ссылка на семью"
+        timestamptz created_at
     }
     ROLES {
-        int role_id PK
+        bigint role_id PK
         string code "parent или child"
     }
 
-    FAMILY_GROUP {
-        int family_group_id PK
+    FAMILY_GROUPS {
+        bigint family_group_id PK
         string name "Название семьи"
-        int owner_user_id FK "Владелец для передачи прав"
-        string invite_code UK "8 символов base32, для входа"
-        datetime invite_code_updated_at "Дата последней смены кода"
-        datetime created_at
+        bigint owner_user_id FK "Владелец для передачи прав"
+        string invite_code UK "Ровно 8 символов, для входа"
+        timestamptz invite_code_updated_at "Дата последней смены кода"
+        timestamptz created_at
     }
 
     SETTINGS {
-        int settings_id PK
-        int family_group_id FK "Одна семья - одни настройки"
+        bigint settings_id PK
+        bigint family_group_id FK "Одна семья - одни настройки"
         bool require_approval "Нужно ли подтверждение родителя"
         string period_type "week или month"
         int period_close_day "День закрытия периода"
@@ -36,81 +36,86 @@ erDiagram
     }
 
     PERIODS {
-        int period_id PK
-        int family_group_id FK
+        bigint period_id PK
+        bigint family_group_id FK
         date start_date
         date end_date
         string status "active или closed"
-        int winner_user_id FK "Победитель периода"
+        bigint winner_user_id FK "Победитель периода"
         int bank_total_at_close "Банк на момент закрытия"
-        datetime closed_at
+        timestamptz closed_at
     }
 
     TASKS {
-        int task_id PK
-        int family_group_id FK "Задача принадлежит семье"
-        int creator_id FK "Кто создал"
-        int assignee_id FK "Кому назначена"
+        bigint task_id PK
+        bigint family_group_id FK "Задача принадлежит семье"
+        bigint creator_id FK "Кто создал"
+        bigint assignee_id FK "Кому назначена"
         string task_name
         string description
         string status "todo in_progress pending_approve done"
         int points "Очки за выполнение"
         date due_at "Срок"
-        int period_id FK "Период задачи"
-        datetime created_at
-        datetime updated_at
-        datetime deleted_at "Soft delete"
+        bigint period_id FK "Период задачи"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz deleted_at "Soft delete"
     }
 
     WISHES {
-        int wish_id PK
-        int family_group_id FK
-        int created_by FK "Ребёнок, создавший желание"
+        bigint wish_id PK
+        bigint family_group_id FK
+        bigint created_by FK "Ребёнок, создавший желание"
         string title
         string description
         string status "pending approved rejected rewarded"
-        int approved_by FK "Родитель, утвердивший"
-        datetime created_at
+        bigint approved_by FK "Родитель, утвердивший"
+        timestamptz created_at
     }
 
-    BANK {
-        int bank_id PK
-        int family_group_id FK "Одна семья - один банк"
+    BANKS {
+        bigint bank_id PK
+        bigint family_group_id FK "Одна семья - один банк"
         int balance "Текущий баланс очков"
     }
 
     POINTS_TRANSACTIONS {
-        int transaction_id PK
-        int family_group_id FK
-        int user_id FK "Получатель очков"
-        int task_id FK "За какую задачу"
+        bigint transaction_id PK
+        bigint family_group_id FK
+        bigint user_id FK "Получатель очков"
+        bigint task_id FK "За какую задачу"
         int amount "Сколько очков"
         string type "accrual или bank_deposit"
-        datetime created_at
+        timestamptz created_at
     }
 
     MAGIC_LINKS {
-        int link_id PK
+        bigint link_id PK
         string email "Кому отправлена"
         string token UK "Уникальный токен ссылки"
-        datetime expires_at "Живёт 15 минут"
+        timestamptz expires_at "Живёт 15 минут"
         bool used "Одноразовая"
-        datetime used_at
+        timestamptz used_at
         int attempts "Защита от брутфорса"
         string ip_address "Для rate limit"
-        datetime created_at
+        timestamptz created_at
     }
 
     ROLES ||--o{ USERS : has
-    FAMILY_GROUP ||--o{ USERS : contains
-    FAMILY_GROUP ||--|| SETTINGS : has
-    FAMILY_GROUP ||--o{ PERIODS : has
-    FAMILY_GROUP ||--o{ TASKS : has
-    FAMILY_GROUP ||--o{ WISHES : has
-    FAMILY_GROUP ||--|| BANK : has
-    FAMILY_GROUP ||--o{ POINTS_TRANSACTIONS : has
+    USERS ||--o{ FAMILY_GROUPS : owns
+    FAMILY_GROUPS ||--o{ USERS : contains
+    FAMILY_GROUPS ||--|| SETTINGS : has
+    FAMILY_GROUPS ||--o{ PERIODS : has
+    FAMILY_GROUPS ||--o{ TASKS : has
+    FAMILY_GROUPS ||--o{ WISHES : has
+    FAMILY_GROUPS ||--|| BANKS : has
+    FAMILY_GROUPS ||--o{ POINTS_TRANSACTIONS : has
     USERS ||--o{ TASKS : creates
+    USERS ||--o{ TASKS : receives
     USERS ||--o{ WISHES : creates
+    USERS ||--o{ WISHES : approves
     USERS ||--o{ POINTS_TRANSACTIONS : receives
+    USERS ||--o{ PERIODS : wins
     PERIODS ||--o{ TASKS : includes
+    TASKS ||--o{ POINTS_TRANSACTIONS : generates
 ```

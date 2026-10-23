@@ -11,6 +11,8 @@ properties:
     format: int64
   inviteCode:
     type: string
+    minLength: 8
+    maxLength: 8
     description: 8-символьный код для приглашения
     example: "A1B2C3D4"
   createdAt:
