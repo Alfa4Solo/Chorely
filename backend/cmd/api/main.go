@@ -1,9 +1,21 @@
 package main
 
 import (
-	"kindo/m/internal/app"
+	"chorly/m/config"
+	"chorly/m/internal/app"
+	"log"
 )
 
 func main() {
-	app.Run()
+	cfg, _ := config.Load()
+
+	app, err := app.Run(cfg)
+	if err != nil {
+		log.Fatalf("Error running app: %s", err)
+	}
+	defer app.Close()
+
+	if err := app.Server.Run(); err != nil {
+		log.Fatal(err)
+	}
 }
