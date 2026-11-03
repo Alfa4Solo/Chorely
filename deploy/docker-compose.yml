@@ -22,6 +22,7 @@ services:
     restart: unless-stopped
     environment:
       PORT: 8080
+      TRUST_PROXY_HEADERS: "true"
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-kindo}

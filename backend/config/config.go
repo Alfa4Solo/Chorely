@@ -6,19 +6,20 @@ import (
 )
 
 type Config struct {
-	AppEnv           string
-	ServerPort       string
-	DBHost           string
-	DBPort           string
-	DBUser           string
-	DBPassword       string
-	DBName           string
-	DBSSLMode        string
-	JWTSecret        string
-	BrevoAPIKey      string
-	MailFromEmail    string
-	MailFromName     string
-	MagicLinkBaseURL string
+	AppEnv            string
+	ServerPort        string
+	DBHost            string
+	DBPort            string
+	DBUser            string
+	DBPassword        string
+	DBName            string
+	DBSSLMode         string
+	JWTSecret         string
+	BrevoAPIKey       string
+	MailFromEmail     string
+	MailFromName      string
+	MagicLinkBaseURL  string
+	TrustProxyHeaders bool
 }
 
 func Load() (*Config, error) {
@@ -41,19 +42,20 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		AppEnv:           appEnv,
-		ServerPort:       getEnv("SERVER_PORT", "8080"),
-		DBHost:           getEnv("DB_HOST", "localhost"),
-		DBPort:           getEnv("DB_PORT", "5432"),
-		DBUser:           getEnv("DB_USER", "chorly_user"),
-		DBPassword:       getEnv("DB_PASSWORD", ""),
-		DBName:           getEnv("DB_NAME", "chorly_db"),
-		DBSSLMode:        dbSSLMode,
-		JWTSecret:        jwtSecret,
-		BrevoAPIKey:      getEnv("BREVO_API_KEY", ""),
-		MailFromEmail:    getEnv("MAIL_FROM_EMAIL", ""),
-		MailFromName:     getEnv("MAIL_FROM_NAME", "Chorly!"),
-		MagicLinkBaseURL: magicLinkBaseURL,
+		AppEnv:            appEnv,
+		ServerPort:        getEnv("SERVER_PORT", "8080"),
+		DBHost:            getEnv("DB_HOST", "localhost"),
+		DBPort:            getEnv("DB_PORT", "5432"),
+		DBUser:            getEnv("DB_USER", "chorly_user"),
+		DBPassword:        getEnv("DB_PASSWORD", ""),
+		DBName:            getEnv("DB_NAME", "chorly_db"),
+		DBSSLMode:         dbSSLMode,
+		JWTSecret:         jwtSecret,
+		BrevoAPIKey:       getEnv("BREVO_API_KEY", ""),
+		MailFromEmail:     getEnv("MAIL_FROM_EMAIL", ""),
+		MailFromName:      getEnv("MAIL_FROM_NAME", "Chorly!"),
+		MagicLinkBaseURL:  magicLinkBaseURL,
+		TrustProxyHeaders: strings.EqualFold(getEnv("TRUST_PROXY_HEADERS", "false"), "true"),
 	}
 
 	return cfg, nil

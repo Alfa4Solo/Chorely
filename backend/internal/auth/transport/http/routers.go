@@ -2,14 +2,16 @@ package http
 
 import (
 	"net/http"
+	"time"
+
+	"chorly/m/internal/middleware"
 )
 
-// MapAuthRoutes регистрирует маршруты фичи auth.
-// requireAuth — middleware проверки JWT, собирается в composition root.
-func MapAuthRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http.Handler) http.Handler) {
+// MapAuthRoutes регистрирует маршруты фичи auth и их middleware.
+func MapAuthRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http.Handler) http.Handler, trustProxyHeaders bool) {
 	authMux := http.NewServeMux()
-	authMux.HandleFunc("POST /magic-link", handler.MagicLink)
-	authMux.HandleFunc("POST /verify", handler.Verify)
+	authMux.Handle("POST /magic-link", middleware.RateLimitMiddleware(5, 15*time.Minute, trustProxyHeaders)(http.HandlerFunc(handler.MagicLink)))
+	authMux.Handle("POST /verify", middleware.RateLimitMiddleware(20, 15*time.Minute, trustProxyHeaders)(http.HandlerFunc(handler.Verify)))
 	authMux.Handle("GET /me", requireAuth(http.HandlerFunc(handler.Me)))
 
 	mux.Handle("/api/auth/", http.StripPrefix("/api/auth", authMux))
