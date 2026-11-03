@@ -36,7 +36,7 @@ func New(cfg *config.Config, logger *slog.Logger, handler http.Handler) (*Server
 
 	return &Server{httpServer: &http.Server{
 		Addr:              fmt.Sprintf(":%s", cfg.ServerPort),
-		Handler:           middleware.LoggingMiddleware(logger)(handler),
+		Handler:           middleware.LoggingMiddleware(logger)(middleware.RecoveryMiddleware(logger)(handler)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}}, nil
 }

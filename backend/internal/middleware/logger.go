@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
-	"runtime/debug"
 	"strings"
 	"time"
 )
@@ -40,19 +39,11 @@ func LoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 
 			start := time.Now()
 			recorder := &statusRecorder{ResponseWriter: w}
-			var panicValue any
 
 			defer func() {
-				if recovered := recover(); recovered != nil {
-					panicValue = recovered
-				}
-
 				status := recorder.statusCode
 				if status == 0 {
 					status = http.StatusOK
-					if panicValue != nil {
-						status = http.StatusInternalServerError
-					}
 				}
 
 				args := []any{
@@ -61,14 +52,6 @@ func LoggingMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 					"path", r.URL.EscapedPath(),
 					"status", status,
 					"duration", time.Since(start),
-				}
-
-				if panicValue != nil {
-					logger.ErrorContext(r.Context(), "http request panicked", append(args,
-						"panic", panicValue,
-						"stack", string(debug.Stack()),
-					)...)
-					panic(panicValue)
 				}
 
 				switch {
