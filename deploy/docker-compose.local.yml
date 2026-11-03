@@ -1,0 +1,19 @@
+# Локальная разработка. Прод (VDS + домен + Caddyfile) использует только docker-compose.yml.
+# Запуск из корня репозитория:
+#   docker compose --env-file .env -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml up --build
+services:
+  app:
+    ports:
+      - "8080:8080"
+    environment:
+      APP_ENV: dev
+
+      SERVER_PORT: "8080"
+
+  swagger-ui:
+    ports:
+      - "8081:8080"
+
+  caddy:
+    profiles:
+      - "prod"

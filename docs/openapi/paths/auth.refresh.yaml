@@ -1,0 +1,30 @@
+post:
+  operationId: refreshSession
+  summary: Обновить пару access/refresh токенов
+  description: |
+    Access token действителен 15 минут. Refresh token одноразовый: при обновлении
+    выдаётся новая пара, а прежний refresh token помечается использованным.
+    Абсолютный срок сессии — 30 дней с момента входа. Повторное использование
+    старого refresh token отзывает всю сессию.
+  tags: [Auth]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/RefreshTokenRequest.yaml"
+  responses:
+    "200":
+      description: Новая пара токенов и актуальный профиль
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/AuthTokens.yaml"
+    "401":
+      description: Refresh token недействителен, истёк, уже использован или сессия отозвана
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/Error.yaml"
+    "429":
+      $ref: "../components/responses/TooManyRequests.yaml"

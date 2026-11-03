@@ -29,6 +29,10 @@ paths:
     $ref: "./paths/auth.login.yaml"
   /auth/verify:
     $ref: "./paths/auth.verify.yaml"
+  /auth/refresh:
+    $ref: "./paths/auth.refresh.yaml"
+  /auth/logout:
+    $ref: "./paths/auth.logout.yaml"
   /auth/me:
     $ref: "./paths/auth.me.yaml"
   /families:
@@ -58,6 +62,8 @@ components:
       $ref: "./components/schemas/MagicLinkRequest.yaml"
     VerifyRequest:
       $ref: "./components/schemas/VerifyRequest.yaml"
+    RefreshTokenRequest:
+      $ref: "./components/schemas/RefreshTokenRequest.yaml"
     AuthTokens:
       $ref: "./components/schemas/AuthTokens.yaml"
     PatchUser:

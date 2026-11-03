@@ -92,13 +92,31 @@ erDiagram
     MAGIC_LINKS {
         bigint link_id PK
         string email "Кому отправлена"
-        string token UK "Уникальный токен ссылки"
-        timestamptz expires_at "Живёт 15 минут"
+        string token UK "SHA-256-хеш одноразового токена"
+        timestamptz expires_at "Живёт 20 минут"
         bool used "Одноразовая"
         timestamptz used_at
         int attempts "Защита от брутфорса"
         string ip_address "Для rate limit"
         timestamptz created_at
+    }
+
+    AUTH_SESSIONS {
+        bigint session_id PK
+        bigint user_id FK
+        timestamptz created_at
+        timestamptz expires_at "Абсолютный срок сессии — 30 дней"
+        timestamptz revoked_at "Отзыв сессии при logout или reuse"
+    }
+
+    REFRESH_TOKENS {
+        bigint token_id PK
+        bigint session_id FK
+        string token_hash UK "SHA-256-хеш rotating refresh token"
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz used_at "Одноразовый токен после ротации"
+        timestamptz revoked_at
     }
 
     ROLES ||--o{ USERS : has
@@ -118,4 +136,6 @@ erDiagram
     USERS ||--o{ PERIODS : wins
     PERIODS ||--o{ TASKS : includes
     TASKS ||--o{ POINTS_TRANSACTIONS : generates
+    USERS ||--o{ AUTH_SESSIONS : starts
+    AUTH_SESSIONS ||--o{ REFRESH_TOKENS : rotates
 ```
