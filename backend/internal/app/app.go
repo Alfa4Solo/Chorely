@@ -116,6 +116,7 @@ func databaseURL(cfg *config.Config) string {
 	}
 	query := connectionURL.Query()
 	query.Set("sslmode", cfg.DBSSLMode)
+	query.Set("connect_timeout", "5")
 	connectionURL.RawQuery = query.Encode()
 	return connectionURL.String()
 }

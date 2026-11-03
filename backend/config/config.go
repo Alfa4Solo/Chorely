@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"strings"
 )
@@ -40,20 +41,28 @@ func Load() (*Config, error) {
 	if appEnv == "dev" && magicLinkBaseURL == "" {
 		magicLinkBaseURL = "http://localhost:8080/api/auth/verify"
 	}
+	if appEnv != "dev" {
+		if len(jwtSecret) < 32 {
+			return nil, errors.New("JWT_SECRET must contain at least 32 bytes outside development")
+		}
+		if !strings.HasPrefix(magicLinkBaseURL, "https://") {
+			return nil, errors.New("MAGIC_LINK_BASE_URL must use HTTPS outside development")
+		}
+	}
 
 	cfg := &Config{
 		AppEnv:            appEnv,
 		ServerPort:        getEnv("SERVER_PORT", "8080"),
 		DBHost:            getEnv("DB_HOST", "localhost"),
 		DBPort:            getEnv("DB_PORT", "5432"),
-		DBUser:            getEnv("DB_USER", "chorly_user"),
+		DBUser:            getEnv("DB_USER", "kindo_user"),
 		DBPassword:        getEnv("DB_PASSWORD", ""),
-		DBName:            getEnv("DB_NAME", "chorly_db"),
+		DBName:            getEnv("DB_NAME", "kindo_db"),
 		DBSSLMode:         dbSSLMode,
 		JWTSecret:         jwtSecret,
 		BrevoAPIKey:       getEnv("BREVO_API_KEY", ""),
 		MailFromEmail:     getEnv("MAIL_FROM_EMAIL", ""),
-		MailFromName:      getEnv("MAIL_FROM_NAME", "Chorly!"),
+		MailFromName:      getEnv("MAIL_FROM_NAME", "KinDo"),
 		MagicLinkBaseURL:  magicLinkBaseURL,
 		TrustProxyHeaders: strings.EqualFold(getEnv("TRUST_PROXY_HEADERS", "false"), "true"),
 	}
