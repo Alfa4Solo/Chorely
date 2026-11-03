@@ -1,21 +1,29 @@
 package main
 
 import (
+	"log/slog"
+	"os"
+
 	"chorly/m/config"
 	"chorly/m/internal/app"
-	"log"
 )
 
 func main() {
-	cfg, _ := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		slog.New(slog.NewJSONHandler(os.Stdout, nil)).Error("config load failed", "error", err)
+		os.Exit(1)
+	}
 
 	app, err := app.Run(cfg)
 	if err != nil {
-		log.Fatalf("Error running app: %s", err)
+		slog.New(slog.NewJSONHandler(os.Stdout, nil)).Error("app start failed", "error", err)
+		os.Exit(1)
 	}
 	defer app.Close()
 
 	if err := app.Server.Run(); err != nil {
-		log.Fatal(err)
+		slog.New(slog.NewJSONHandler(os.Stdout, nil)).Error("server run failed", "error", err)
+		os.Exit(1)
 	}
 }
