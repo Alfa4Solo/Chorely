@@ -1,1 +1,210 @@
-package transport
+package http
+
+import (
+	"chorly/m/internal/auth/repository"
+	"chorly/m/internal/auth/service"
+	"chorly/m/internal/middleware"
+	"chorly/m/internal/models"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/mail"
+	"strings"
+	"time"
+)
+
+type Handler struct {
+	service *service.Service
+	logger  *slog.Logger
+}
+
+func NewHandler(service *service.Service, logger *slog.Logger) *Handler {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Handler{service: service, logger: logger}
+}
+
+func (h *Handler) MagicLink(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Email string `json:"email"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
+	}
+
+	email := strings.TrimSpace(request.Email)
+	address, err := mail.ParseAddress(email)
+	if err != nil || len(email) > 254 || address.Address != email {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Укажите корректный email")
+		return
+	}
+
+	if err := h.service.RequestMagicLink(r.Context(), strings.ToLower(email)); err != nil {
+		if errors.Is(err, service.ErrEmailDelivery) {
+			h.logger.ErrorContext(r.Context(), "magic link delivery failed",
+				"request_id", middleware.RequestID(r.Context()),
+				"error", err,
+			)
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+
+		h.logger.ErrorContext(r.Context(), "magic link request failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось запросить ссылку для входа")
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+}
+
+func (h *Handler) Verify(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Token string `json:"token"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil || request.Token == "" {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
+	}
+
+	accessToken, user, err := h.service.VerifyMagicLink(r.Context(), request.Token)
+	if errors.Is(err, service.ErrInvalidMagicLink) {
+		h.writeError(w, r, http.StatusUnauthorized, "INVALID_MAGIC_LINK", "Ссылка недействительна или срок её действия истёк")
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "magic link verification failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось выполнить вход")
+		return
+	}
+
+	response := struct {
+		AccessToken string `json:"accessToken"`
+		User        struct {
+			UserID int64  `json:"userId"`
+			Email  string `json:"email"`
+			Name   string `json:"name"`
+			Role   string `json:"role"`
+		} `json:"user"`
+	}{
+		AccessToken: accessToken,
+		User: struct {
+			UserID int64  `json:"userId"`
+			Email  string `json:"email"`
+			Name   string `json:"name"`
+			Role   string `json:"role"`
+		}{
+			UserID: user.ID,
+			Email:  user.Email,
+			Name:   user.Name,
+			Role:   user.Role,
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		h.logger.ErrorContext(r.Context(), "write auth response failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		return
+	}
+}
+
+func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Требуется авторизация")
+		return
+	}
+
+	user, err := h.service.Me(r.Context(), userID)
+	if errors.Is(err, repository.ErrUserNotFound) {
+		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Пользователь не найден")
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "load user profile failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось загрузить профиль")
+		return
+	}
+
+	h.writeJSON(w, r, userResponseFromModel(user))
+}
+
+type userResponse struct {
+	UserID          int64     `json:"userId"`
+	Email           string    `json:"email"`
+	Name            string    `json:"name"`
+	Role            string    `json:"role"`
+	RoleDisplayName *string   `json:"roleDisplayName"`
+	FamilyGroupID   *int64    `json:"familyGroupId"`
+	CreatedAt       time.Time `json:"createdAt"`
+}
+
+func userResponseFromModel(user *models.User) userResponse {
+	return userResponse{
+		UserID:          user.ID,
+		Email:           user.Email,
+		Name:            user.Name,
+		Role:            user.Role,
+		RoleDisplayName: user.RoleDisplayName,
+		FamilyGroupID:   user.FamilyGroupID,
+		CreatedAt:       user.CreatedAt,
+	}
+}
+
+func (h *Handler) writeJSON(w http.ResponseWriter, r *http.Request, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(payload); err != nil {
+		h.logger.ErrorContext(r.Context(), "write response failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+	}
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(destination); err != nil {
+		return err
+	}
+
+	var extra any
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("request body must contain a single JSON value")
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}{Code: code, Message: message}); err != nil {
+		h.logger.ErrorContext(r.Context(), "write error response failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+	}
+}

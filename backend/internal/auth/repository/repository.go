@@ -4,8 +4,13 @@ import (
 	"chorly/m/internal/models"
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"time"
 )
+
+var ErrInvalidMagicLink = errors.New("invalid or expired magic link")
+var ErrUserNotFound = errors.New("user not found")
 
 type AuthRepository struct {
 	db *sql.DB
@@ -15,73 +20,91 @@ func NewAuthRepository(db *sql.DB) *AuthRepository {
 	return &AuthRepository{db: db}
 }
 
-// CreateMagicLink сохраняет токен в БД
-func (r *AuthRepository) CreateMagicLink(ctx context.Context, email, token string, expiresAt time.Time) error {
-	query := `
-		INSERT INTO magic_links (email, token, expires_at)
-		VALUES ($1, $2, $3)
-	`
-	_, err := r.db.ExecContext(ctx, query, email, token, expiresAt)
-	return err
+func (r *AuthRepository) CreateMagicLink(ctx context.Context, email, tokenHash string, expiresAt time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin magic link transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	_, err = tx.ExecContext(ctx, CreateMagicLink, email, tokenHash, expiresAt)
+	if err != nil {
+		return fmt.Errorf("insert magic link: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit magic link transaction: %w", err)
+	}
+
+	return nil
 }
 
-// GetMagicLinkByToken ищет токен для проверки
-func (r *AuthRepository) GetMagicLinkByToken(ctx context.Context, token string) (*models.MagicLink, error) {
-	query := `
-		SELECT id, email, token, expires_at, used
-		FROM magic_links
-		WHERE token = $1
-	`
-	var ml models.MagicLink
-	err := r.db.QueryRowContext(ctx, query, token).Scan(
-		&ml.ID, &ml.Email, &ml.Token, &ml.ExpiresAt, &ml.Used,
+func (r *AuthRepository) ConsumeMagicLink(ctx context.Context, tokenHash string) (*models.User, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin verification transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var email string
+	err = tx.QueryRowContext(ctx, ConsumeMagicLink, tokenHash).Scan(&email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrInvalidMagicLink
+	}
+	if err != nil {
+		return nil, fmt.Errorf("consume magic link: %w", err)
+	}
+
+	var userID int64
+	err = tx.QueryRowContext(ctx, ApproveUserVerification, email).Scan(&userID)
+	if err != nil {
+		return nil, fmt.Errorf("create or verify user: %w", err)
+	}
+
+	user, err := scanUser(tx.QueryRowContext(ctx, GetUser, userID))
+	if err != nil {
+		return nil, fmt.Errorf("load verified user: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit verification transaction: %w", err)
+	}
+
+	return user, nil
+}
+
+func (r *AuthRepository) GetUserByID(ctx context.Context, userID int64) (*models.User, error) {
+	user, err := scanUser(r.db.QueryRowContext(ctx, GetUser, userID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrUserNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load user by id: %w", err)
+	}
+
+	return user, nil
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanUser(row rowScanner) (*models.User, error) {
+	user := &models.User{}
+	err := row.Scan(
+		&user.ID,
+		&user.Email,
+		&user.EmailVerified,
+		&user.Name,
+		&user.RoleID,
+		&user.RoleDisplayName,
+		&user.FamilyGroupID,
+		&user.CreatedAt,
+		&user.Role,
 	)
 	if err != nil {
 		return nil, err
 	}
-	return &ml, nil
-}
 
-// MarkTokenAsUsed помечает токен использованным
-func (r *AuthRepository) MarkTokenAsUsed(ctx context.Context, tokenID int64) error {
-	query := `UPDATE magic_links SET used = true WHERE id = $1`
-	_, err := r.db.ExecContext(ctx, query, tokenID)
-	return err
-}
-
-// GetUserByEmail ищет пользователя (нужно для логина)
-func (r *AuthRepository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
-	query := `
-		SELECT u.user_id, u.email, u.name, u.role_display_name, u.family_group_id, r.code
-		FROM users u
-		JOIN roles r ON u.role_id = r.role_id
-		WHERE u.email = $1
-	`
-	var u models.User
-	err := r.db.QueryRowContext(ctx, query, email).Scan(
-		&u.ID, &u.Email, &u.Name, &u.RoleDisplayName, &u.FamilyGroupID, &u.Role,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
-}
-
-// CreateUser создает нового пользователя (при первом входе)
-func (r *AuthRepository) CreateUser(ctx context.Context, email, name string) (*models.User, error) {
-	// По умолчанию делаем роль child (id=2)
-	query := `
-		INSERT INTO users (email, name, role_id, email_verified)
-		VALUES ($1, $2, 2, true)
-		RETURNING user_id, email, name
-	`
-	var u models.User
-	err := r.db.QueryRowContext(ctx, query, email, name).Scan(
-		&u.ID, &u.Email, &u.Name,
-	)
-	if err != nil {
-		return nil, err
-	}
-	u.Role = "child" // Захардкодили для MVP
-	return &u, nil
+	return user, nil
 }
