@@ -1,4 +1,4 @@
-## MVP Scope — KinDo v0.1
+## MVP Scope — Chorly v0.1
 
 ### IN (что делаем в MVP)
 

@@ -14,7 +14,7 @@ import (
 
 const AccessTokenTTL = 15 * time.Minute
 
-const issuer = "kindo"
+const issuer = "chorly"
 
 var ErrInvalidToken = errors.New("invalid or expired access token")
 

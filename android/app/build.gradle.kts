@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.kindo.app"
+    namespace = "com.chorly.app"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.kindo.app"
+        applicationId = "com.chorly.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

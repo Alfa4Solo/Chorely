@@ -1,4 +1,4 @@
-package com.kindo.app.ui.theme
+package com.chorly.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
