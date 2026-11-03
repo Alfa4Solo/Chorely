@@ -38,6 +38,10 @@ func New(cfg *config.Config, logger *slog.Logger, handler http.Handler) (*Server
 		Addr:              fmt.Sprintf(":%s", cfg.ServerPort),
 		Handler:           middleware.LoggingMiddleware(logger)(middleware.RecoveryMiddleware(logger)(handler)),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}}, nil
 }
 
