@@ -1,8 +1,9 @@
 package http
 
 import (
-	"chorly/m/internal/auth/repository"
+	"chorly/m/internal/auth"
 	"chorly/m/internal/auth/service"
+	"chorly/m/internal/auth/token"
 	"chorly/m/internal/middleware"
 	"chorly/m/internal/models"
 	"encoding/json"
@@ -73,8 +74,8 @@ func (h *Handler) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, user, err := h.service.VerifyMagicLink(r.Context(), request.Token)
-	if errors.Is(err, service.ErrInvalidMagicLink) {
+	tokens, err := h.service.VerifyMagicLink(r.Context(), request.Token)
+	if errors.Is(err, auth.ErrInvalidMagicLink) {
 		h.writeError(w, r, http.StatusUnauthorized, "INVALID_MAGIC_LINK", "Ссылка недействительна или срок её действия истёк")
 		return
 	}
@@ -87,37 +88,58 @@ func (h *Handler) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := struct {
-		AccessToken string `json:"accessToken"`
-		User        struct {
-			UserID int64  `json:"userId"`
-			Email  string `json:"email"`
-			Name   string `json:"name"`
-			Role   string `json:"role"`
-		} `json:"user"`
-	}{
-		AccessToken: accessToken,
-		User: struct {
-			UserID int64  `json:"userId"`
-			Email  string `json:"email"`
-			Name   string `json:"name"`
-			Role   string `json:"role"`
-		}{
-			UserID: user.ID,
-			Email:  user.Email,
-			Name:   user.Name,
-			Role:   user.Role,
-		},
+	h.writeAuthTokens(w, r, tokens)
+}
+
+func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil || request.RefreshToken == "" {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(response); err != nil {
-		h.logger.ErrorContext(r.Context(), "write auth response failed",
+	tokens, err := h.service.RefreshSession(r.Context(), request.RefreshToken)
+	if errors.Is(err, auth.ErrRefreshTokenReuse) {
+		h.logger.WarnContext(r.Context(), "refresh token reuse detected; session revoked",
+			"request_id", middleware.RequestID(r.Context()),
+		)
+	}
+	if errors.Is(err, auth.ErrInvalidRefreshToken) || errors.Is(err, auth.ErrRefreshTokenReuse) {
+		h.writeError(w, r, http.StatusUnauthorized, "INVALID_REFRESH_TOKEN", "Сессия недействительна. Войдите снова")
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "refresh session failed",
 			"request_id", middleware.RequestID(r.Context()),
 			"error", err,
 		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось обновить сессию")
 		return
 	}
+
+	h.writeAuthTokens(w, r, tokens)
+}
+
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		RefreshToken string `json:"refreshToken"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil || request.RefreshToken == "" {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
+	}
+
+	if err := h.service.Logout(r.Context(), request.RefreshToken); err != nil {
+		h.logger.ErrorContext(r.Context(), "logout failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось завершить сессию")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
@@ -128,7 +150,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := h.service.Me(r.Context(), userID)
-	if errors.Is(err, repository.ErrUserNotFound) {
+	if errors.Is(err, auth.ErrUserNotFound) {
 		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Пользователь не найден")
 		return
 	}
@@ -166,6 +188,25 @@ func userResponseFromModel(user *models.User) userResponse {
 	}
 }
 
+type authTokensResponse struct {
+	AccessToken  string       `json:"accessToken"`
+	RefreshToken string       `json:"refreshToken"`
+	TokenType    string       `json:"tokenType"`
+	ExpiresIn    int64        `json:"expiresIn"`
+	User         userResponse `json:"user"`
+}
+
+func (h *Handler) writeAuthTokens(w http.ResponseWriter, r *http.Request, tokens *service.Tokens) {
+	w.Header().Set("Cache-Control", "no-store")
+	h.writeJSON(w, r, authTokensResponse{
+		AccessToken:  tokens.AccessToken,
+		RefreshToken: tokens.RefreshToken,
+		TokenType:    "Bearer",
+		ExpiresIn:    int64(token.AccessTokenTTL / time.Second),
+		User:         userResponseFromModel(tokens.User),
+	})
+}
+
 func (h *Handler) writeJSON(w http.ResponseWriter, r *http.Request, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(payload); err != nil {
@@ -197,6 +238,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) error {
 
 func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(struct {
 		Code    string `json:"code"`

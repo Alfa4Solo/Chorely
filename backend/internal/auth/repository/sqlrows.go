@@ -20,4 +20,40 @@ const (
 		JOIN roles r ON r.role_id = u.role_id
 		WHERE u.user_id = $1
 	`
+	CreateAuthSession = `
+		INSERT INTO auth_sessions (user_id, created_at, expires_at)
+		VALUES ($1, $2, $3)
+		RETURNING session_id
+	`
+	CreateRefreshToken = `
+		INSERT INTO refresh_tokens (session_id, token_hash, created_at, expires_at)
+		VALUES ($1, $2, $3, $4)
+	`
+	GetRefreshSessionForUpdate = `
+		SELECT rt.token_id, rt.session_id, s.user_id,
+		       rt.expires_at, rt.used_at, rt.revoked_at,
+		       s.expires_at, s.revoked_at
+		FROM refresh_tokens rt
+		JOIN auth_sessions s ON s.session_id = rt.session_id
+		WHERE rt.token_hash = $1
+		FOR UPDATE OF rt, s
+	`
+	MarkRefreshTokenUsed = `
+		UPDATE refresh_tokens
+		SET used_at = $2
+		WHERE token_id = $1
+	`
+	RevokeAuthSession = `
+		UPDATE auth_sessions
+		SET revoked_at = $2
+		WHERE session_id = $1 AND revoked_at IS NULL
+	`
+	RevokeSessionByRefreshToken = `
+		UPDATE auth_sessions AS s
+		SET revoked_at = $2
+		FROM refresh_tokens AS rt
+		WHERE rt.session_id = s.session_id
+		  AND rt.token_hash = $1
+		  AND s.revoked_at IS NULL
+	`
 )

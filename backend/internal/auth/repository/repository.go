@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"chorly/m/internal/auth"
 	"chorly/m/internal/models"
 	"context"
 	"database/sql"
@@ -8,9 +9,6 @@ import (
 	"fmt"
 	"time"
 )
-
-var ErrInvalidMagicLink = errors.New("invalid or expired magic link")
-var ErrUserNotFound = errors.New("user not found")
 
 type AuthRepository struct {
 	db *sql.DB
@@ -49,7 +47,7 @@ func (r *AuthRepository) ConsumeMagicLink(ctx context.Context, tokenHash string)
 	var email string
 	err = tx.QueryRowContext(ctx, ConsumeMagicLink, tokenHash).Scan(&email)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrInvalidMagicLink
+		return nil, auth.ErrInvalidMagicLink
 	}
 	if err != nil {
 		return nil, fmt.Errorf("consume magic link: %w", err)
@@ -73,16 +71,109 @@ func (r *AuthRepository) ConsumeMagicLink(ctx context.Context, tokenHash string)
 	return user, nil
 }
 
+func (r *AuthRepository) CreateSession(ctx context.Context, userID int64, refreshTokenHash string, now, expiresAt time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin session transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var sessionID int64
+	if err := tx.QueryRowContext(ctx, CreateAuthSession, userID, now, expiresAt).Scan(&sessionID); err != nil {
+		return fmt.Errorf("create auth session: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, CreateRefreshToken, sessionID, refreshTokenHash, now, expiresAt); err != nil {
+		return fmt.Errorf("create refresh token: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit session transaction: %w", err)
+	}
+	return nil
+}
+
+func (r *AuthRepository) RotateSession(ctx context.Context, currentTokenHash, newTokenHash string, now time.Time) (*models.User, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin refresh transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var state refreshSessionState
+	err = tx.QueryRowContext(ctx, GetRefreshSessionForUpdate, currentTokenHash).Scan(
+		&state.tokenID,
+		&state.sessionID,
+		&state.userID,
+		&state.tokenExpiresAt,
+		&state.tokenUsedAt,
+		&state.tokenRevokedAt,
+		&state.sessionExpiresAt,
+		&state.sessionRevokedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, auth.ErrInvalidRefreshToken
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load refresh session: %w", err)
+	}
+
+	if state.tokenUsedAt != nil || state.tokenRevokedAt != nil {
+		if _, err := tx.ExecContext(ctx, RevokeAuthSession, state.sessionID, now); err != nil {
+			return nil, fmt.Errorf("revoke reused refresh session: %w", err)
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, fmt.Errorf("commit refresh reuse revocation: %w", err)
+		}
+		return nil, auth.ErrRefreshTokenReuse
+	}
+	if state.sessionRevokedAt != nil || !now.Before(state.sessionExpiresAt) || !now.Before(state.tokenExpiresAt) {
+		return nil, auth.ErrInvalidRefreshToken
+	}
+
+	if _, err := tx.ExecContext(ctx, MarkRefreshTokenUsed, state.tokenID, now); err != nil {
+		return nil, fmt.Errorf("mark refresh token used: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, CreateRefreshToken, state.sessionID, newTokenHash, now, state.sessionExpiresAt); err != nil {
+		return nil, fmt.Errorf("rotate refresh token: %w", err)
+	}
+
+	user, err := scanUser(tx.QueryRowContext(ctx, GetUser, state.userID))
+	if err != nil {
+		return nil, fmt.Errorf("load refresh session user: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit refresh transaction: %w", err)
+	}
+	return user, nil
+}
+
+func (r *AuthRepository) RevokeSession(ctx context.Context, refreshTokenHash string, now time.Time) error {
+	if _, err := r.db.ExecContext(ctx, RevokeSessionByRefreshToken, refreshTokenHash, now); err != nil {
+		return fmt.Errorf("revoke auth session: %w", err)
+	}
+	return nil
+}
+
 func (r *AuthRepository) GetUserByID(ctx context.Context, userID int64) (*models.User, error) {
 	user, err := scanUser(r.db.QueryRowContext(ctx, GetUser, userID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrUserNotFound
+		return nil, auth.ErrUserNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load user by id: %w", err)
 	}
 
 	return user, nil
+}
+
+type refreshSessionState struct {
+	tokenID          int64
+	sessionID        int64
+	userID           int64
+	tokenExpiresAt   time.Time
+	tokenUsedAt      *time.Time
+	tokenRevokedAt   *time.Time
+	sessionExpiresAt time.Time
+	sessionRevokedAt *time.Time
 }
 
 type rowScanner interface {

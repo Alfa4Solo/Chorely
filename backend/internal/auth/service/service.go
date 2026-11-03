@@ -1,7 +1,7 @@
 package service
 
 import (
-	"chorly/m/internal/auth/repository"
+	"chorly/m/internal/auth"
 	"chorly/m/internal/auth/token"
 	"chorly/m/internal/models"
 	"context"
@@ -16,31 +16,38 @@ import (
 )
 
 const magicLinkTTL = 20 * time.Minute
+const RefreshTokenTTL = 30 * 24 * time.Hour
 
-var (
-	ErrEmailDelivery    = errors.New("magic link email delivery failed")
-	ErrInvalidMagicLink = repository.ErrInvalidMagicLink
-)
+var ErrEmailDelivery = errors.New("magic link email delivery failed")
 
-type MagicLinkRepository interface {
+type Repository interface {
 	CreateMagicLink(context.Context, string, string, time.Time) error
 	ConsumeMagicLink(context.Context, string) (*models.User, error)
 	GetUserByID(context.Context, int64) (*models.User, error)
+	CreateSession(context.Context, int64, string, time.Time, time.Time) error
+	RotateSession(context.Context, string, string, time.Time) (*models.User, error)
+	RevokeSession(context.Context, string, time.Time) error
 }
 
 type Mailer interface {
 	SendMagicLink(context.Context, string, string) error
 }
 
+type Tokens struct {
+	AccessToken  string
+	RefreshToken string
+	User         *models.User
+}
+
 type Service struct {
-	repository MagicLinkRepository
+	repository Repository
 	mailer     Mailer
 	baseURL    *url.URL
 	jwtSecret  []byte
 	now        func() time.Time
 }
 
-func NewService(repo MagicLinkRepository, mailer Mailer, magicLinkBaseURL, jwtSecret string) (*Service, error) {
+func NewService(repo Repository, mailer Mailer, magicLinkBaseURL, jwtSecret string) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("auth repository is nil")
 	}
@@ -72,7 +79,7 @@ func NewService(repo MagicLinkRepository, mailer Mailer, magicLinkBaseURL, jwtSe
 }
 
 func (s *Service) RequestMagicLink(ctx context.Context, email string) error {
-	rawToken, err := newMagicLinkToken()
+	rawToken, err := newRandomToken()
 	if err != nil {
 		return fmt.Errorf("generate magic link token: %w", err)
 	}
@@ -94,37 +101,82 @@ func (s *Service) RequestMagicLink(ctx context.Context, email string) error {
 	return nil
 }
 
-func (s *Service) VerifyMagicLink(ctx context.Context, rawToken string) (string, *models.User, error) {
-	decoded, err := base64.RawURLEncoding.DecodeString(rawToken)
-	if err != nil || len(decoded) != 32 {
-		return "", nil, ErrInvalidMagicLink
+func (s *Service) VerifyMagicLink(ctx context.Context, rawToken string) (*Tokens, error) {
+	if !validRandomToken(rawToken) {
+		return nil, auth.ErrInvalidMagicLink
 	}
 
 	user, err := s.repository.ConsumeMagicLink(ctx, hashToken(rawToken))
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 
-	accessToken, err := token.SignAccessToken(user.ID, s.jwtSecret, s.now())
-	if err != nil {
-		return "", nil, err
-	}
-
-	return accessToken, user, nil
+	return s.createSession(ctx, user)
 }
 
-// Me возвращает профиль пользователя по id из access token.
+func (s *Service) RefreshSession(ctx context.Context, rawToken string) (*Tokens, error) {
+	if !validRandomToken(rawToken) {
+		return nil, auth.ErrInvalidRefreshToken
+	}
+
+	newRefreshToken, err := newRandomToken()
+	if err != nil {
+		return nil, fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	now := s.now()
+	user, err := s.repository.RotateSession(ctx, hashToken(rawToken), hashToken(newRefreshToken), now)
+	if err != nil {
+		return nil, err
+	}
+
+	accessToken, err := token.SignAccessToken(user.ID, s.jwtSecret, now)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Tokens{AccessToken: accessToken, RefreshToken: newRefreshToken, User: user}, nil
+}
+
+func (s *Service) Logout(ctx context.Context, rawToken string) error {
+	return s.repository.RevokeSession(ctx, hashToken(rawToken), s.now())
+}
+
 func (s *Service) Me(ctx context.Context, userID int64) (*models.User, error) {
 	return s.repository.GetUserByID(ctx, userID)
 }
 
-func newMagicLinkToken() (string, error) {
+func (s *Service) createSession(ctx context.Context, user *models.User) (*Tokens, error) {
+	refreshToken, err := newRandomToken()
+	if err != nil {
+		return nil, fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	now := s.now()
+	if err := s.repository.CreateSession(ctx, user.ID, hashToken(refreshToken), now, now.Add(RefreshTokenTTL)); err != nil {
+		return nil, err
+	}
+
+	accessToken, err := token.SignAccessToken(user.ID, s.jwtSecret, now)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Tokens{AccessToken: accessToken, RefreshToken: refreshToken, User: user}, nil
+}
+
+func newRandomToken() (string, error) {
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", err
 	}
 
 	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
+}
+
+func validRandomToken(rawToken string) bool {
+	decoded, err := base64.RawURLEncoding.DecodeString(rawToken)
+	return err == nil && len(decoded) == 32
 }
 
 func hashToken(rawToken string) string {
