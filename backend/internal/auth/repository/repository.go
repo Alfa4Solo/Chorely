@@ -153,6 +153,18 @@ func (r *AuthRepository) RevokeSession(ctx context.Context, refreshTokenHash str
 	return nil
 }
 
+func (r *AuthRepository) UpdateProfile(ctx context.Context, userID int64, name, roleDisplayName *string, updateRoleDisplayName bool) (*models.User, error) {
+	var updatedUserID int64
+	err := r.db.QueryRowContext(ctx, UpdateUserProfile, userID, name, updateRoleDisplayName, roleDisplayName).Scan(&updatedUserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, auth.ErrUserNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("update user profile: %w", err)
+	}
+	return r.GetUserByID(ctx, updatedUserID)
+}
+
 func (r *AuthRepository) GetUserByID(ctx context.Context, userID int64) (*models.User, error) {
 	user, err := scanUser(r.db.QueryRowContext(ctx, GetUser, userID))
 	if errors.Is(err, sql.ErrNoRows) {

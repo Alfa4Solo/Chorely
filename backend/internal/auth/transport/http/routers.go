@@ -15,6 +15,7 @@ func MapAuthRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http.H
 	authMux.Handle("POST /refresh", middleware.RateLimitMiddleware(30, 15*time.Minute, trustProxyHeaders)(http.HandlerFunc(handler.Refresh)))
 	authMux.Handle("POST /logout", middleware.RateLimitMiddleware(30, 15*time.Minute, trustProxyHeaders)(http.HandlerFunc(handler.Logout)))
 	authMux.Handle("GET /me", requireAuth(http.HandlerFunc(handler.Me)))
+	authMux.Handle("PATCH /me", requireAuth(http.HandlerFunc(handler.PatchProfile)))
 
 	mux.Handle("/api/auth/", http.StripPrefix("/api/auth", authMux))
 }

@@ -24,6 +24,7 @@ type Repository interface {
 	CreateMagicLink(context.Context, string, string, time.Time) error
 	ConsumeMagicLink(context.Context, string) (*models.User, error)
 	GetUserByID(context.Context, int64) (*models.User, error)
+	UpdateProfile(context.Context, int64, *string, *string, bool) (*models.User, error)
 	CreateSession(context.Context, int64, string, time.Time, time.Time) error
 	RotateSession(context.Context, string, string, time.Time) (*models.User, error)
 	RevokeSession(context.Context, string, time.Time) error
@@ -144,6 +145,10 @@ func (s *Service) Logout(ctx context.Context, rawToken string) error {
 
 func (s *Service) Me(ctx context.Context, userID int64) (*models.User, error) {
 	return s.repository.GetUserByID(ctx, userID)
+}
+
+func (s *Service) UpdateProfile(ctx context.Context, userID int64, name, roleDisplayName *string, updateRoleDisplayName bool) (*models.User, error) {
+	return s.repository.UpdateProfile(ctx, userID, name, roleDisplayName, updateRoleDisplayName)
 }
 
 func (s *Service) createSession(ctx context.Context, user *models.User) (*Tokens, error) {

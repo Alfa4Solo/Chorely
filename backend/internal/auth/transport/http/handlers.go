@@ -142,6 +142,75 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type optionalString struct {
+	Set   bool
+	Value *string
+}
+
+func (o *optionalString) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	return json.Unmarshal(data, &o.Value)
+}
+
+func (h *Handler) PatchProfile(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Name            optionalString `json:"name"`
+		RoleDisplayName optionalString `json:"roleDisplayName"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
+	}
+	if !request.Name.Set && !request.RoleDisplayName.Set {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Укажите хотя бы одно поле для обновления")
+		return
+	}
+
+	var name *string
+	if request.Name.Set {
+		if request.Name.Value == nil {
+			h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Имя не может быть null")
+			return
+		}
+		value := strings.TrimSpace(*request.Name.Value)
+		if value == "" {
+			h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Имя не может быть пустым")
+			return
+		}
+		name = &value
+	}
+
+	var roleDisplayName *string
+	if request.RoleDisplayName.Set && request.RoleDisplayName.Value != nil {
+		value := strings.TrimSpace(*request.RoleDisplayName.Value)
+		if value == "" {
+			h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Название роли не может быть пустым; используйте null для удаления")
+			return
+		}
+		roleDisplayName = &value
+	}
+
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Требуется авторизация")
+		return
+	}
+	user, err := h.service.UpdateProfile(r.Context(), userID, name, roleDisplayName, request.RoleDisplayName.Set)
+	if errors.Is(err, auth.ErrUserNotFound) {
+		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Пользователь не найден")
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "update user profile failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось обновить профиль")
+		return
+	}
+	h.writeJSON(w, r, userResponseFromModel(user))
+}
+
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserID(r.Context())
 	if !ok {

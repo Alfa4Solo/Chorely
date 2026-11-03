@@ -20,6 +20,13 @@ const (
 		JOIN roles r ON r.role_id = u.role_id
 		WHERE u.user_id = $1
 	`
+	UpdateUserProfile = `
+		UPDATE users
+		SET name = COALESCE($2, name),
+		    role_display_name = CASE WHEN $3 THEN $4 ELSE role_display_name END
+		WHERE user_id = $1
+		RETURNING user_id
+	`
 	CreateAuthSession = `
 		INSERT INTO auth_sessions (user_id, created_at, expires_at)
 		VALUES ($1, $2, $3)

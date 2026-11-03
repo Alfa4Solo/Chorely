@@ -37,6 +37,10 @@ func (r *fakeRepository) GetUserByID(context.Context, int64) (*models.User, erro
 	return r.user, nil
 }
 
+func (r *fakeRepository) UpdateProfile(context.Context, int64, *string, *string, bool) (*models.User, error) {
+	return r.user, nil
+}
+
 func (r *fakeRepository) CreateSession(_ context.Context, _ int64, tokenHash string, now, expiresAt time.Time) error {
 	r.createSessionCall++
 	r.createdTokenHash = tokenHash
