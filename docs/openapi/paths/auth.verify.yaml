@@ -1,6 +1,12 @@
 post:
   operationId: verifyMagicLink
   summary: Обменять токен из письма на сессию
+  description: |
+    Обменивает одноразовый токен только по POST после явного действия пользователя.
+    Почтовые сканеры могут заранее открывать ссылки через GET, поэтому GET не должен
+    использоваться для погашения токена. Текущий URL ведёт прямо на API и отвечает
+    405 на GET; долг: добавить промежуточную страницу или Android App Link, которая
+    вызывает этот endpoint после подтверждения пользователем.
   tags: [Auth]
   requestBody:
     required: true
@@ -10,7 +16,7 @@ post:
           $ref: "../components/schemas/VerifyRequest.yaml"
   responses:
     "200":
-      description: Успешный вход
+      description: Успешный вход; access token действителен 30 дней
       content:
         application/json:
           schema:
