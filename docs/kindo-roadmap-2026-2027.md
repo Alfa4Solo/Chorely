@@ -54,8 +54,9 @@
 - Go skeleton: net/http + ServeMux + /health
 - Миграции golang-migrate + users table
 - Swagger UI для dev документации
-- `POST /auth/register`
-- `POST /auth/login` + JWT
+- `POST /auth/magic-link` — вход и автоматическая регистрация по email
+- `POST /auth/verify` + access JWT (15 минут) и rotating refresh token (сессия 30 дней)
+- `POST /auth/refresh` + `POST /auth/logout`
 
 ### Android
 - Создать Android project (Compose)
