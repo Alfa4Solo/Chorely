@@ -1,0 +1,20 @@
+post:
+  operationId: logout
+  summary: Завершить сессию текущего устройства
+  description: |
+    Отзывает сессию, связанную с refresh token. Операция идемпотентна:
+    неизвестный или уже отозванный токен также приводит к ответу 204.
+  tags: [Auth]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/RefreshTokenRequest.yaml"
+  responses:
+    "204":
+      description: Сессия завершена
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "429":
+      $ref: "../components/responses/TooManyRequests.yaml"

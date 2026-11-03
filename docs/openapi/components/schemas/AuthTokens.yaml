@@ -1,7 +1,19 @@
 type: object
-required: [accessToken, user]
+required: [accessToken, refreshToken, tokenType, expiresIn, user]
 properties:
   accessToken:
     type: string
+    description: JWT доступа, действителен 15 минут
+  refreshToken:
+    type: string
+    description: Одноразовый rotating refresh token
+  tokenType:
+    type: string
+    enum: [Bearer]
+  expiresIn:
+    type: integer
+    format: int64
+    description: Срок действия access token в секундах
+    example: 900
   user:
     $ref: "./UserResponse.yaml"

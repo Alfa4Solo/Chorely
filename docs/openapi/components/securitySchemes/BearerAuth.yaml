@@ -1,4 +1,4 @@
 type: http
 scheme: bearer
 bearerFormat: JWT
-description: JWT из /auth/verify, живёт 30 дней
+description: Access JWT из /auth/verify или /auth/refresh, действителен 15 минут

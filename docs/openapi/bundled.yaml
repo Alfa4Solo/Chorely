@@ -70,7 +70,7 @@ paths:
               $ref: '#/components/schemas/VerifyRequest'
       responses:
         '200':
-          description: Успешный вход; access token действителен 30 дней
+          description: Успешный вход; access token действителен 15 минут, refresh-сессия — 30 дней
           content:
             application/json:
               schema:
@@ -81,6 +81,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Обновить пару access/refresh токенов
+      description: |
+        Access token действителен 15 минут. Refresh token одноразовый: при обновлении
+        выдаётся новая пара, а прежний refresh token помечается использованным.
+        Абсолютный срок сессии — 30 дней с момента входа. Повторное использование
+        старого refresh token отзывает всю сессию.
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Новая пара токенов и актуальный профиль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          description: Refresh token недействителен, истёк, уже использован или сессия отозвана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Завершить сессию текущего устройства
+      description: |
+        Отзывает сессию, связанную с refresh token. Операция идемпотентна:
+        неизвестный или уже отозванный токен также приводит к ответу 204.
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '204':
+          description: Сессия завершена
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /auth/me:
@@ -233,7 +287,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: JWT из /auth/verify, живёт 30 дней
+      description: Access JWT из /auth/verify или /auth/refresh, действителен 15 минут
   responses:
     BadRequest:
       description: Невалидные данные
@@ -282,14 +336,38 @@ components:
       properties:
         token:
           type: string
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          description: Одноразовый refresh token текущей сессии
     AuthTokens:
       type: object
       required:
         - accessToken
+        - refreshToken
+        - tokenType
+        - expiresIn
         - user
       properties:
         accessToken:
           type: string
+          description: JWT доступа, действителен 15 минут
+        refreshToken:
+          type: string
+          description: Одноразовый rotating refresh token
+        tokenType:
+          type: string
+          enum:
+            - Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          description: Срок действия access token в секундах
+          example: 900
         user:
           $ref: '#/components/schemas/UserResponse'
     PatchUser:
