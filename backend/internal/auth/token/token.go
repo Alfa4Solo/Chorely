@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const AccessTokenTTL = 30 * 24 * time.Hour
+const AccessTokenTTL = 15 * time.Minute
 
 const issuer = "kindo"
 
@@ -55,6 +55,18 @@ func SignAccessToken(userID int64, secret []byte, now time.Time) (string, error)
 func ParseAccessToken(tokenString string, secret []byte, now time.Time) (int64, error) {
 	parts := strings.Split(tokenString, ".")
 	if len(parts) != 3 {
+		return 0, ErrInvalidToken
+	}
+
+	encodedHeader, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return 0, ErrInvalidToken
+	}
+	var header struct {
+		Algorithm string `json:"alg"`
+		Type      string `json:"typ"`
+	}
+	if err := json.Unmarshal(encodedHeader, &header); err != nil || header.Algorithm != "HS256" || header.Type != "JWT" {
 		return 0, ErrInvalidToken
 	}
 
