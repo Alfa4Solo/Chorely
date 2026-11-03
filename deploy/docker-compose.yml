@@ -21,14 +21,20 @@ services:
       dockerfile: backend/Dockerfile
     restart: unless-stopped
     environment:
-      PORT: 8080
+      APP_ENV: prod
+      SERVER_PORT: "8080"
       TRUST_PROXY_HEADERS: "true"
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-kindo}
       DB_USER: ${POSTGRES_USER:-kindo}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the repository root .env}
-      DATABASE_URL: postgres://${POSTGRES_USER:-kindo}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the repository root .env}@db:5432/${POSTGRES_DB:-kindo}?sslmode=disable
+      DB_SSLMODE: disable
+      JWT_SECRET: ${JWT_SECRET:-}
+      MAGIC_LINK_BASE_URL: ${MAGIC_LINK_BASE_URL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM_EMAIL: ${MAIL_FROM_EMAIL:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-KinDo}
     depends_on:
       migrate:
         condition: service_completed_successfully  
@@ -59,6 +65,8 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
@@ -67,7 +75,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - app    
+      - app
 
 volumes:
   postgres_data:
