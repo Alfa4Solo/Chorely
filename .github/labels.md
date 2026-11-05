@@ -1,4 +1,4 @@
-# Labels KinDo
+# Labels Chorly
 
 ## Тип
 - `type:feature`

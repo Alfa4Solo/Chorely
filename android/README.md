@@ -1,6 +1,6 @@
-# KinDo Android
+# Chorly Android
 
-Android-клиент приложения KinDo.
+Android-клиент приложения Chorly.
 
 ## Стек
 

@@ -1,4 +1,4 @@
-package com.kindo.app.navigation
+package com.chorly.app.navigation
 
 object AppRoutes {
     const val HOME = "home"

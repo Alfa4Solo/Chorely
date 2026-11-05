@@ -1,7 +1,7 @@
-package com.kindo.app
+package com.chorly.app
 
 import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
-class ChorelyApp : Application()
+class ChorlyApp : Application()

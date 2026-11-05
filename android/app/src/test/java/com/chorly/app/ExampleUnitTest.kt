@@ -1,4 +1,4 @@
-package com.kindo.app
+package com.chorly.app
 
 import org.junit.Test
 
