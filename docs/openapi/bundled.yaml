@@ -10,6 +10,10 @@ info:
     url: https://t.me/Alfa4Solo
     email: malashkinivan@yandex.ru
 servers:
+  - url: /api
+    description: Текущий сервер (домен, на котором открыта страница — работает и на проде, и локально)
+  - url: https://chorly-app.shkillers.ru/api
+    description: Продовый сервер
   - url: http://localhost:8080/api
     description: Локальная разработка
 tags:
