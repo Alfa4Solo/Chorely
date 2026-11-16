@@ -202,6 +202,7 @@ func scanUser(row rowScanner) (*models.User, error) {
 		&user.RoleID,
 		&user.RoleDisplayName,
 		&user.FamilyGroupID,
+		&user.FamilyJoinedAt,
 		&user.CreatedAt,
 		&user.Role,
 	)
