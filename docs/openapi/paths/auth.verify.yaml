@@ -1,12 +1,31 @@
+get:
+  operationId: getMagicLinkVerifyPage
+  summary: Открыть страницу подтверждения входа
+  description: |
+    GET не гасит magic link. Страница отображает кнопку подтверждения,
+    после которой браузер вызывает POST /auth/verify и возвращает токены в приложение.
+  tags: [Auth]
+  parameters:
+    - name: token
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    "200":
+      description: HTML-страница подтверждения
+      content:
+        text/html:
+          schema:
+            type: string
+
 post:
   operationId: verifyMagicLink
   summary: Обменять токен из письма на сессию
   description: |
     Обменивает одноразовый токен только по POST после явного действия пользователя.
     Почтовые сканеры могут заранее открывать ссылки через GET, поэтому GET не должен
-    использоваться для погашения токена. Текущий URL ведёт прямо на API и отвечает
-    405 на GET; долг: добавить промежуточную страницу или Android App Link, которая
-    вызывает этот endpoint после подтверждения пользователем.
+    использоваться для погашения токена.
   tags: [Auth]
   requestBody:
     required: true

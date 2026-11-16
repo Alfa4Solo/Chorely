@@ -16,16 +16,18 @@ post:
       content:
         application/json:
           schema:
-            $ref: "../components/schemas/UserResponse.yaml"
+            $ref: "../components/schemas/FamilyMemberResponse.yaml"
     "400":
       $ref: "../components/responses/BadRequest.yaml"
     "401":
       $ref: "../components/responses/Unauthorized.yaml"
     "404":
-      description: Код не найден
+      description: Код не найден или пользователь не существует
       content:
         application/json:
           schema:
             $ref: "../components/schemas/Error.yaml"
+    "409":
+      $ref: "../components/responses/Conflict.yaml"
     "429":
       $ref: "../components/responses/TooManyRequests.yaml"

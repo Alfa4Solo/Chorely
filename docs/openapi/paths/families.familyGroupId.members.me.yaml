@@ -1,0 +1,27 @@
+delete:
+  operationId: leaveFamily
+  summary: Выйти из семьи
+  description: |
+    Если выходит owner, ownership автоматически передаётся самому раннему parent.
+    Если выходит последний parent, семья расформировывается, а участники становятся безсемейными.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "204":
+      description: Пользователь вышел из семьи; при отсутствии parent семья расформирована
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"

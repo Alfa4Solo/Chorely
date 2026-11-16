@@ -1,0 +1,35 @@
+get:
+  operationId: getFamilyJoinPreview
+  summary: Получить информацию о приглашении по коду
+  description: Не раскрывает email участников и invite-код; предназначен для deep link перед присоединением.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: code
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 8
+        pattern: "^[A-Za-z0-9]{8}$"
+  responses:
+    "200":
+      description: Информация о семье по приглашению
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/FamilyJoinPreviewResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "404":
+      description: Код не найден
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/Error.yaml"
+    "429":
+      $ref: "../components/responses/TooManyRequests.yaml"

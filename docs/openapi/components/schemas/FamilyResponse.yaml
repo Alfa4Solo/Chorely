@@ -1,5 +1,5 @@
 type: object
-required: [familyGroupId, name, ownerId, inviteCode]
+required: [familyGroupId, name, ownerId, createdAt]
 properties:
   familyGroupId:
     type: integer
@@ -13,7 +13,7 @@ properties:
     type: string
     minLength: 8
     maxLength: 8
-    description: 8-символьный код для приглашения
+    description: Возвращается только участникам с ролью parent
     example: "A1B2C3D4"
   createdAt:
     type: string
