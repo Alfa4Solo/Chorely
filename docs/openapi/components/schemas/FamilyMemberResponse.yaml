@@ -1,0 +1,23 @@
+type: object
+required: [userId, email, name, role, isOwner, familyJoinedAt]
+properties:
+  userId:
+    type: integer
+    format: int64
+  email:
+    type: string
+    format: email
+  name:
+    type: string
+  role:
+    type: string
+    enum: [parent, child]
+  roleDisplayName:
+    type: string
+    nullable: true
+    example: Мама
+  isOwner:
+    type: boolean
+  familyJoinedAt:
+    type: string
+    format: date-time

@@ -15,7 +15,8 @@ const (
 	`
 	GetUser = `
 		SELECT u.user_id, u.email, u.email_verified, u.name, u.role_id,
-		       u.role_display_name, u.family_group_id, u.created_at, r.code
+		       u.role_display_name, u.family_group_id, u.family_joined_at,
+			       u.created_at, r.code
 		FROM users u
 		JOIN roles r ON r.role_id = u.role_id
 		WHERE u.user_id = $1

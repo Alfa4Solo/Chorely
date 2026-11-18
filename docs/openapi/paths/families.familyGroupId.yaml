@@ -1,0 +1,27 @@
+get:
+  operationId: getFamily
+  summary: Получить семью текущего участника
+  description: inviteCode возвращается только участникам с ролью parent.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "200":
+      description: Семья
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/FamilyResponse.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"

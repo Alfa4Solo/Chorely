@@ -1,477 +1,701 @@
-openapi: 3.0.3
+openapi: "3.0.3"
 info:
-  title: Chorly
-  description: |
-    API overview to **Lopushok52** & **MiLissa1414**
-    ---
-  version: 1.0.0
-  contact:
-    name: Alfa4Solo
-    url: https://t.me/Alfa4Solo
-    email: malashkinivan@yandex.ru
+    title: Chorly
+    description: |
+        API overview to **Lopushok52** & **MiLissa1414**
+        ---
+    version: 1.0.0
+    contact:
+        name: Alfa4Solo
+        url: https://t.me/Alfa4Solo
+        email: malashkinivan@yandex.ru
 servers:
-  - url: /api
-    description: Текущий сервер (домен, на котором открыта страница — работает и на проде, и локально)
-  - url: https://chorly-app.shkillers.ru/api
-    description: Продовый сервер
-  - url: http://localhost:8080/api
-    description: Локальная разработка
+    - url: /api
+      description: Текущий сервер (домен, на котором открыта страница — работает и на проде, и локально)
+    - url: https://chorly-app.shkillers.ru/api
+      description: Продовый сервер
+    - url: http://localhost:8080/api
+      description: Локальная разработка
 tags:
-  - name: Auth
-    description: Вход и регистрация по magic link
-  - name: Family
-    description: Доступ к членам семьи
-  - name: User
-    description: Доступ к профилю пользователя
-  - name: Tasks
-    description: Доступ к задачам пользователя
+    - name: Auth
+      description: Вход и регистрация по magic link
+    - name: Family
+      description: Доступ к членам семьи
+    - name: User
+      description: Доступ к профилю пользователя
+    - name: Tasks
+      description: Доступ к задачам пользователя
 paths:
-  /health:
-    get:
-      operationId: healthCheck
-      summary: Проверка работоспособности сервиса
-      responses:
-        '200':
-          description: Сервис работает
-        '503':
-          description: Сервис не работает
-  /auth/magic-link:
-    post:
-      operationId: requestMagicLink
-      summary: Запросить ссылку для входа (создаёт пользователя при первом входе)
-      tags:
-        - Auth
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MagicLinkRequest'
-      responses:
-        '202':
-          description: Если email корректен, письмо отправлено
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /auth/verify:
-    post:
-      operationId: verifyMagicLink
-      summary: Обменять токен из письма на сессию
-      description: |
-        Обменивает одноразовый токен только по POST после явного действия пользователя.
-        Почтовые сканеры могут заранее открывать ссылки через GET, поэтому GET не должен
-        использоваться для погашения токена. Текущий URL ведёт прямо на API и отвечает
-        405 на GET; долг: добавить промежуточную страницу или Android App Link, которая
-        вызывает этот endpoint после подтверждения пользователем.
-      tags:
-        - Auth
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VerifyRequest'
-      responses:
-        '200':
-          description: Успешный вход; access token действителен 15 минут, refresh-сессия — 30 дней
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthTokens'
-        '401':
-          description: Токен неверный, просрочен или уже использован
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /auth/refresh:
-    post:
-      operationId: refreshSession
-      summary: Обновить пару access/refresh токенов
-      description: |
-        Access token действителен 15 минут. Refresh token одноразовый: при обновлении
-        выдаётся новая пара, а прежний refresh token помечается использованным.
-        Абсолютный срок сессии — 30 дней с момента входа. Повторное использование
-        старого refresh token отзывает всю сессию.
-      tags:
-        - Auth
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshTokenRequest'
-      responses:
-        '200':
-          description: Новая пара токенов и актуальный профиль
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthTokens'
-        '401':
-          description: Refresh token недействителен, истёк, уже использован или сессия отозвана
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /auth/logout:
-    post:
-      operationId: logout
-      summary: Завершить сессию текущего устройства
-      description: |
-        Отзывает сессию, связанную с refresh token. Операция идемпотентна:
-        неизвестный или уже отозванный токен также приводит к ответу 204.
-      tags:
-        - Auth
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshTokenRequest'
-      responses:
-        '204':
-          description: Сессия завершена
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /auth/me:
-    get:
-      operationId: getUserProfile
-      summary: Получить профиль текущего пользователя, проверка валидности JWT
-      tags:
-        - User
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Профиль
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    patch:
-      operationId: patchUserProfile
-      summary: Обновление полей в таблице пользователей
-      tags:
-        - User
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchUser'
-      responses:
-        '200':
-          description: Пользователь обновлён
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /families:
-    post:
-      operationId: createFamily
-      summary: Создать новую семью
-      tags:
-        - Family
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateFamilyRequest'
-      responses:
-        '201':
-          description: Семья создана
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FamilyResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Вы уже состоите в семье. Выйдите из текущей, чтобы создать новую
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /families/join:
-    post:
-      operationId: joinFamily
-      summary: Присоединиться к семье по inviteCode
-      tags:
-        - Family
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/JoinFamilyRequest'
-      responses:
-        '200':
-          description: Успешно присоединился
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          description: Код не найден
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /families/{familyGroupId}/members:
-    get:
-      operationId: getFamilyMembers
-      summary: Получить членов семьи пользователя
-      tags:
-        - Family
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: familyGroupId
-          in: path
-          required: true
-          description: ID семьи
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '200':
-          description: Члены семьи
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/UserResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Вы не состоите в этой семье
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Семья не найдена
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+    /health:
+        get:
+            operationId: healthCheck
+            summary: Проверка работоспособности сервиса
+            responses:
+                "200":
+                    description: Сервис работает
+                "503":
+                    description: Сервис не работает
+    /auth/magic-link:
+        post:
+            operationId: requestMagicLink
+            summary: Запросить ссылку для входа (создаёт пользователя при первом входе)
+            tags: [Auth]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/MagicLinkRequest'
+            responses:
+                "202":
+                    description: Если email корректен, письмо отправлено
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+    /auth/verify:
+        get:
+            operationId: getMagicLinkVerifyPage
+            summary: Открыть страницу подтверждения входа
+            description: |
+                GET не гасит magic link. Страница отображает кнопку подтверждения,
+                после которой браузер вызывает POST /auth/verify и возвращает токены в приложение.
+            tags: [Auth]
+            parameters:
+                - name: token
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: HTML-страница подтверждения
+                    content:
+                        text/html:
+                            schema:
+                                type: string
+        post:
+            operationId: verifyMagicLink
+            summary: Обменять токен из письма на сессию
+            description: |
+                Обменивает одноразовый токен только по POST после явного действия пользователя.
+                Почтовые сканеры могут заранее открывать ссылки через GET, поэтому GET не должен
+                использоваться для погашения токена.
+            tags: [Auth]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/VerifyRequest'
+            responses:
+                "200":
+                    description: Успешный вход; access token действителен 15 минут, refresh-сессия — 30 дней
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuthTokens'
+                "401":
+                    description: Токен неверный, просрочен или уже использован
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+    /auth/refresh:
+        post:
+            operationId: refreshSession
+            summary: Обновить пару access/refresh токенов
+            description: |
+                Access token действителен 15 минут. Refresh token одноразовый: при обновлении
+                выдаётся новая пара, а прежний refresh token помечается использованным.
+                Абсолютный срок сессии — 30 дней с момента входа. Повторное использование
+                старого refresh token отзывает всю сессию.
+            tags: [Auth]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RefreshTokenRequest'
+            responses:
+                "200":
+                    description: Новая пара токенов и актуальный профиль
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuthTokens'
+                "401":
+                    description: Refresh token недействителен, истёк, уже использован или сессия отозвана
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+    /auth/logout:
+        post:
+            operationId: logout
+            summary: Завершить сессию текущего устройства
+            description: |
+                Отзывает сессию, связанную с refresh token. Операция идемпотентна:
+                неизвестный или уже отозванный токен также приводит к ответу 204.
+            tags: [Auth]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RefreshTokenRequest'
+            responses:
+                "204":
+                    description: Сессия завершена
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+    /auth/me:
+        get:
+            operationId: getUserProfile
+            summary: Получить профиль текущего пользователя, проверка валидности JWT
+            tags: [User]
+            security:
+                - bearerAuth: []
+            responses:
+                "200":
+                    description: Профиль
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UserResponse'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+        patch:
+            operationId: patchUserProfile
+            summary: Обновление полей в таблице пользователей
+            tags: [User]
+            security:
+                - bearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/PatchUser'
+            responses:
+                "200":
+                    description: Пользователь обновлён
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UserResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+    /families:
+        post:
+            operationId: createFamily
+            summary: Создать новую семью
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateFamilyRequest'
+            responses:
+                "201":
+                    description: Семья создана
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilyResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /families/join:
+        post:
+            operationId: joinFamily
+            summary: Присоединиться к семье по inviteCode
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/JoinFamilyRequest'
+            responses:
+                "200":
+                    description: Успешно присоединился
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilyMemberResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "404":
+                    description: Код не найден или пользователь не существует
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+    /families/join/{code}:
+        get:
+            operationId: getFamilyJoinPreview
+            summary: Получить информацию о приглашении по коду
+            description: Не раскрывает email участников и invite-код; предназначен для deep link перед присоединением.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: code
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                    minLength: 8
+                    maxLength: 8
+                    pattern: "^[A-Za-z0-9]{8}$"
+            responses:
+                "200":
+                    description: Информация о семье по приглашению
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilyJoinPreviewResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "404":
+                    description: Код не найден
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+    /families/{familyGroupId}:
+        get:
+            operationId: getFamily
+            summary: Получить семью текущего участника
+            description: inviteCode возвращается только участникам с ролью parent.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Семья
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilyResponse'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+    /families/{familyGroupId}/members:
+        get:
+            operationId: getFamilyMembers
+            summary: Получить членов семьи пользователя
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  description: ID семьи
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Члены семьи
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/FamilyMemberResponse'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    description: Вы не состоите в этой семье
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                "404":
+                    description: Семья не найдена
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+    /families/{familyGroupId}/members/me:
+        delete:
+            operationId: leaveFamily
+            summary: Выйти из семьи
+            description: |
+                Если выходит owner, ownership автоматически передаётся самому раннему parent.
+                Если выходит последний parent, семья расформировывается, а участники становятся безсемейными.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "204":
+                    description: Пользователь вышел из семьи; при отсутствии parent семья расформирована
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+    /families/{familyGroupId}/members/{userId}/role:
+        patch:
+            operationId: updateFamilyMemberRole
+            summary: Изменить системную роль участника
+            description: Операцию может выполнить parent этой семьи. В семье должен остаться хотя бы один parent.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: userId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateFamilyMemberRoleRequest'
+            responses:
+                "200":
+                    description: Обновлённый участник
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilyMemberResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /families/{familyGroupId}/members/{userId}/role-name:
+        patch:
+            operationId: updateFamilyMemberRoleName
+            summary: Изменить отображаемое название роли участника
+            description: Операцию может выполнить parent этой семьи. Системная роль и права не меняются; null очищает название.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: userId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateFamilyMemberRoleNameRequest'
+            responses:
+                "200":
+                    description: Обновлённый участник
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilyMemberResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
 components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: Access JWT из /auth/verify или /auth/refresh, действителен 15 минут
-  responses:
-    BadRequest:
-      description: Невалидные данные
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Unauthorized:
-      description: JWT невалиден или истёк
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    Forbidden:
-      description: Нет доступа к ресурсу
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    NotFound:
-      description: Ресурс не найден
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-    TooManyRequests:
-      description: Слишком много запросов
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
-  schemas:
-    MagicLinkRequest:
-      type: object
-      required:
-        - email
-      properties:
-        email:
-          type: string
-          format: email
-          example: user@example.com
-    VerifyRequest:
-      type: object
-      required:
-        - token
-      properties:
-        token:
-          type: string
-    RefreshTokenRequest:
-      type: object
-      required:
-        - refreshToken
-      properties:
-        refreshToken:
-          type: string
-          description: Одноразовый refresh token текущей сессии
-    AuthTokens:
-      type: object
-      required:
-        - accessToken
-        - refreshToken
-        - tokenType
-        - expiresIn
-        - user
-      properties:
-        accessToken:
-          type: string
-          description: JWT доступа, действителен 15 минут
-        refreshToken:
-          type: string
-          description: Одноразовый rotating refresh token
-        tokenType:
-          type: string
-          enum:
-            - Bearer
-        expiresIn:
-          type: integer
-          format: int64
-          description: Срок действия access token в секундах
-          example: 900
-        user:
-          $ref: '#/components/schemas/UserResponse'
-    PatchUser:
-      type: object
-      minProperties: 1
-      properties:
-        name:
-          type: string
-          minLength: 1
-          description: Новое имя пользователя
-        roleDisplayName:
-          type: string
-          nullable: true
-          description: Новое название роли (Мама, Папа, Сын)
-    CreateFamilyRequest:
-      type: object
-      required:
-        - name
-      properties:
-        name:
-          type: string
-          minLength: 1
-    JoinFamilyRequest:
-      type: object
-      required:
-        - inviteCode
-      properties:
-        inviteCode:
-          type: string
-          minLength: 8
-          maxLength: 8
-          description: 8-символьный код приглашения
-    Error:
-      type: object
-      required:
-        - code
-        - message
-      properties:
-        code:
-          type: string
-          example: EXAMPLE_ERROR
-        message:
-          type: string
-          example: Ошибочная ошибка
-    UserResponse:
-      type: object
-      required:
-        - userId
-        - email
-        - name
-        - role
-      properties:
-        userId:
-          type: integer
-          format: int64
-        email:
-          type: string
-          format: email
-          description: Email пользователя
-        name:
-          type: string
-          description: Имя пользователя
-        role:
-          type: string
-          enum:
-            - parent
-            - child
-        roleDisplayName:
-          type: string
-          nullable: true
-          description: Мама, Папа, Сын
-        familyGroupId:
-          type: integer
-          format: int64
-          nullable: true
-        createdAt:
-          type: string
-          format: date-time
-    FamilyResponse:
-      type: object
-      required:
-        - familyGroupId
-        - name
-        - ownerId
-        - inviteCode
-      properties:
-        familyGroupId:
-          type: integer
-          format: int64
-        name:
-          type: string
-        ownerId:
-          type: integer
-          format: int64
-        inviteCode:
-          type: string
-          minLength: 8
-          maxLength: 8
-          description: 8-символьный код для приглашения
-          example: A1B2C3D4
-        createdAt:
-          type: string
-          format: date-time
+    securitySchemes:
+        bearerAuth:
+            type: http
+            scheme: bearer
+            bearerFormat: JWT
+            description: Access JWT из /auth/verify или /auth/refresh, действителен 20 минут
+    responses:
+        BadRequest:
+            description: Невалидные данные
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+        Unauthorized:
+            description: JWT невалиден или истёк
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+        Forbidden:
+            description: Нет доступа к ресурсу
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+        NotFound:
+            description: Ресурс не найден
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+        Conflict:
+            description: Конфликт текущего состояния ресурса
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+        TooManyRequests:
+            description: Слишком много запросов
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/Error'
+    schemas:
+        MagicLinkRequest:
+            type: object
+            required: [email]
+            properties:
+                email:
+                    type: string
+                    format: email
+                    example: user@example.com
+        VerifyRequest:
+            type: object
+            required: [token]
+            properties:
+                token:
+                    type: string
+        RefreshTokenRequest:
+            type: object
+            required: [refreshToken]
+            properties:
+                refreshToken:
+                    type: string
+                    description: Одноразовый refresh token текущей сессии
+        AuthTokens:
+            type: object
+            required: [accessToken, refreshToken, tokenType, expiresIn, user]
+            properties:
+                accessToken:
+                    type: string
+                    description: JWT доступа, действителен 20 минут
+                refreshToken:
+                    type: string
+                    description: Одноразовый rotating refresh token
+                tokenType:
+                    type: string
+                    enum: [Bearer]
+                expiresIn:
+                    type: integer
+                    format: int64
+                    description: Срок действия access token в секундах
+                    example: 900
+                user:
+                    $ref: '#/components/schemas/UserResponse'
+        PatchUser:
+            type: object
+            minProperties: 1
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    description: Новое имя пользователя
+                roleDisplayName:
+                    type: string
+                    nullable: true
+                    description: Новое название роли (Мама, Папа, Сын)
+        CreateFamilyRequest:
+            type: object
+            required: [name]
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 100
+        JoinFamilyRequest:
+            type: object
+            required: [inviteCode]
+            properties:
+                inviteCode:
+                    type: string
+                    minLength: 8
+                    maxLength: 8
+                    pattern: "^[A-Za-z0-9]{8}$"
+                    description: 8-символьный код приглашения; регистр нормализуется сервером
+        Error:
+            type: object
+            required: [code, message]
+            properties:
+                code:
+                    type: string
+                    example: EXAMPLE_ERROR
+                message:
+                    type: string
+                    example: Ошибочная ошибка
+        UserResponse:
+            type: object
+            required: [userId, email, name, role]
+            properties:
+                userId:
+                    type: integer
+                    format: int64
+                email:
+                    type: string
+                    format: email
+                    description: Email пользователя
+                name:
+                    type: string
+                    description: Имя пользователя
+                role:
+                    type: string
+                    enum: [parent, child]
+                roleDisplayName:
+                    type: string
+                    nullable: true
+                    description: Мама, Папа, Сын
+                familyGroupId:
+                    type: integer
+                    format: int64
+                    nullable: true
+                createdAt:
+                    type: string
+                    format: date-time
+        FamilyResponse:
+            type: object
+            required: [familyGroupId, name, ownerId, createdAt]
+            properties:
+                familyGroupId:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                ownerId:
+                    type: integer
+                    format: int64
+                inviteCode:
+                    type: string
+                    minLength: 8
+                    maxLength: 8
+                    description: Возвращается только участникам с ролью parent
+                    example: "A1B2C3D4"
+                createdAt:
+                    type: string
+                    format: date-time
+        FamilyJoinPreviewResponse:
+            type: object
+            required: [familyGroupId, name, memberCount]
+            properties:
+                familyGroupId:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                memberCount:
+                    type: integer
+                    minimum: 0
+        FamilyMemberResponse:
+            type: object
+            required: [userId, email, name, role, isOwner, familyJoinedAt]
+            properties:
+                userId:
+                    type: integer
+                    format: int64
+                email:
+                    type: string
+                    format: email
+                name:
+                    type: string
+                role:
+                    type: string
+                    enum: [parent, child]
+                roleDisplayName:
+                    type: string
+                    nullable: true
+                    example: Мама
+                isOwner:
+                    type: boolean
+                familyJoinedAt:
+                    type: string
+                    format: date-time
+        UpdateFamilyMemberRoleRequest:
+            type: object
+            required: [role]
+            properties:
+                role:
+                    type: string
+                    enum: [parent, child]
+        UpdateFamilyMemberRoleNameRequest:
+            type: object
+            required: [roleDisplayName]
+            properties:
+                roleDisplayName:
+                    type: string
+                    nullable: true
+                    minLength: 1
+                    maxLength: 30
+                    description: "null очищает отображаемое название роли"
+                    example: Мама

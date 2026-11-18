@@ -1,0 +1,41 @@
+patch:
+  operationId: updateFamilyMemberRoleName
+  summary: Изменить отображаемое название роли участника
+  description: Операцию может выполнить parent этой семьи. Системная роль и права не меняются; null очищает название.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/UpdateFamilyMemberRoleNameRequest.yaml"
+  responses:
+    "200":
+      description: Обновлённый участник
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/FamilyMemberResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"

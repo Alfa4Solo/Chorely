@@ -43,8 +43,18 @@ paths:
     $ref: "./paths/families.yaml"
   /families/join:
     $ref: "./paths/families.join.yaml"
+  /families/join/{code}:
+    $ref: "./paths/families.join.code.yaml"
+  /families/{familyGroupId}:
+    $ref: "./paths/families.familyGroupId.yaml"
   /families/{familyGroupId}/members:
     $ref: "./paths/families.familyGroupId.members.yaml"
+  /families/{familyGroupId}/members/me:
+    $ref: "./paths/families.familyGroupId.members.me.yaml"
+  /families/{familyGroupId}/members/{userId}/role:
+    $ref: "./paths/families.familyGroupId.members.userId.role.yaml"
+  /families/{familyGroupId}/members/{userId}/role-name:
+    $ref: "./paths/families.familyGroupId.members.userId.role-name.yaml"
 
 components:
   securitySchemes:
@@ -59,6 +69,8 @@ components:
       $ref: "./components/responses/Forbidden.yaml"
     NotFound:
       $ref: "./components/responses/NotFound.yaml"
+    Conflict:
+      $ref: "./components/responses/Conflict.yaml"
     TooManyRequests:
       $ref: "./components/responses/TooManyRequests.yaml"
   schemas:
@@ -82,3 +94,11 @@ components:
       $ref: "./components/schemas/UserResponse.yaml"
     FamilyResponse:
       $ref: "./components/schemas/FamilyResponse.yaml"
+    FamilyJoinPreviewResponse:
+      $ref: "./components/schemas/FamilyJoinPreviewResponse.yaml"
+    FamilyMemberResponse:
+      $ref: "./components/schemas/FamilyMemberResponse.yaml"
+    UpdateFamilyMemberRoleRequest:
+      $ref: "./components/schemas/UpdateFamilyMemberRoleRequest.yaml"
+    UpdateFamilyMemberRoleNameRequest:
+      $ref: "./components/schemas/UpdateFamilyMemberRoleNameRequest.yaml"

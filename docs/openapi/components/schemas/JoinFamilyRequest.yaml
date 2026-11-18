@@ -5,4 +5,5 @@ properties:
     type: string
     minLength: 8
     maxLength: 8
-    description: 8-символьный код приглашения
+    pattern: "^[A-Za-z0-9]{8}$"
+    description: 8-символьный код приглашения; регистр нормализуется сервером

@@ -17,6 +17,9 @@ import (
 	"chorly/m/internal/auth/repository"
 	"chorly/m/internal/auth/service"
 	authHTTP "chorly/m/internal/auth/transport/http"
+	familyRepository "chorly/m/internal/family/repository"
+	familyService "chorly/m/internal/family/service"
+	familyHTTP "chorly/m/internal/family/transport/http"
 	"chorly/m/internal/middleware"
 	"chorly/m/internal/server"
 
@@ -67,11 +70,20 @@ func Run(cfg *config.Config) (*App, error) {
 
 	authHandler := authHTTP.NewHandler(authService, logger)
 
+	familyRepo := familyRepository.NewFamilyRepository(db)
+	familySvc, err := familyService.NewService(familyRepo)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	familyHandler := familyHTTP.NewHandler(familySvc, logger)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	authHTTP.MapAuthRoutes(mux, authHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders)
+	familyHTTP.MapFamilyRoutes(mux, familyHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders)
 
 	httpServer, err := server.New(cfg, logger, mux)
 	if err != nil {

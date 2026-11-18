@@ -1,0 +1,11 @@
+type: object
+required: [familyGroupId, name, memberCount]
+properties:
+  familyGroupId:
+    type: integer
+    format: int64
+  name:
+    type: string
+  memberCount:
+    type: integer
+    minimum: 0

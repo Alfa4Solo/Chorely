@@ -20,7 +20,7 @@ get:
           schema:
             type: array
             items:
-              $ref: "../components/schemas/UserResponse.yaml"
+              $ref: "../components/schemas/FamilyMemberResponse.yaml"
     "401":
       $ref: "../components/responses/Unauthorized.yaml"
     "403":

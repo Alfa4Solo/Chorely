@@ -55,7 +55,7 @@
 - Миграции golang-migrate + users table
 - Swagger UI для dev документации
 - `POST /auth/magic-link` — вход и автоматическая регистрация по email
-- `POST /auth/verify` + access JWT (15 минут) и rotating refresh token (сессия 30 дней)
+- `POST /auth/verify` + access JWT (20 минут) и rotating refresh token (сессия 30 дней)
 - `POST /auth/refresh` + `POST /auth/logout`
 
 ### Android

@@ -21,9 +21,5 @@ post:
       $ref: "../components/responses/BadRequest.yaml"
     "401":
       $ref: "../components/responses/Unauthorized.yaml"
-    "403":
-      description: Вы уже состоите в семье. Выйдите из текущей, чтобы создать новую
-      content:
-        application/json:
-          schema:
-            $ref: "../components/schemas/Error.yaml"
+    "409":
+      $ref: "../components/responses/Conflict.yaml"

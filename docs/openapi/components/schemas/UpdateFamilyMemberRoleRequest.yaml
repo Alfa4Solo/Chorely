@@ -1,0 +1,6 @@
+type: object
+required: [role]
+properties:
+  role:
+    type: string
+    enum: [parent, child]

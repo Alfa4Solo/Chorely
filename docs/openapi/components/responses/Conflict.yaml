@@ -1,0 +1,5 @@
+description: Конфликт текущего состояния ресурса
+content:
+  application/json:
+    schema:
+      $ref: "../schemas/Error.yaml"

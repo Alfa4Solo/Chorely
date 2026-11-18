@@ -2,7 +2,7 @@ post:
   operationId: refreshSession
   summary: Обновить пару access/refresh токенов
   description: |
-    Access token действителен 15 минут. Refresh token одноразовый: при обновлении
+    Access token действителен 20 минут. Refresh token одноразовый: при обновлении
     выдаётся новая пара, а прежний refresh token помечается использованным.
     Абсолютный срок сессии — 30 дней с момента входа. Повторное использование
     старого refresh token отзывает всю сессию.
