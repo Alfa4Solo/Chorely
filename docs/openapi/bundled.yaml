@@ -476,7 +476,7 @@ components:
             type: http
             scheme: bearer
             bearerFormat: JWT
-            description: Access JWT из /auth/verify или /auth/refresh, действителен 15 минут
+            description: Access JWT из /auth/verify или /auth/refresh, действителен 20 минут
     responses:
         BadRequest:
             description: Невалидные данные
@@ -542,7 +542,7 @@ components:
             properties:
                 accessToken:
                     type: string
-                    description: JWT доступа, действителен 15 минут
+                    description: JWT доступа, действителен 20 минут
                 refreshToken:
                     type: string
                     description: Одноразовый rotating refresh token

@@ -35,7 +35,7 @@ post:
           $ref: "../components/schemas/VerifyRequest.yaml"
   responses:
     "200":
-      description: Успешный вход; access token действителен 15 минут, refresh-сессия — 30 дней
+      description: Успешный вход; access token действителен 20 минут, refresh-сессия — 30 дней
       content:
         application/json:
           schema:
