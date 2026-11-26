@@ -2,6 +2,7 @@ package com.chorly.app.navigation
 
 object AppRoutes {
     const val SPLASH = "splash"
-    const val HOME = "home"
-    const val DETAILS = "details"
+    const val EMAIL = "email"
+    const val CHECK_MAIL = "check_mail"
+    const val NAME = "name"
 }
