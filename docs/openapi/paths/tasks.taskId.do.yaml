@@ -1,0 +1,26 @@
+patch:
+  operationId: doTask
+  summary: Взять задачу в работу
+  description: Переводит todo в in_progress. Если задача невзятая, текущий пользователь становится исполнителем.
+  tags: [Tasks]
+  security:
+    - bearerAuth: []
+  parameters:
+    - $ref: "../components/parameters/TaskId.yaml"
+  responses:
+    "200":
+      description: Задача в работе
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/TaskResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"
+    "409":
+      $ref: "../components/responses/Conflict.yaml"

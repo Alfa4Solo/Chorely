@@ -1,0 +1,77 @@
+get:
+  operationId: getTask
+  summary: Получить задачу
+  tags: [Tasks]
+  security:
+    - bearerAuth: []
+  parameters:
+    - $ref: "../components/parameters/TaskId.yaml"
+  responses:
+    "200":
+      description: Задача
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/TaskResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"
+
+patch:
+  operationId: updateTask
+  summary: Редактировать задачу
+  description: Редактировать может parent. Статус меняется только через workflow endpoint'ы.
+  tags: [Tasks]
+  security:
+    - bearerAuth: []
+  parameters:
+    - $ref: "../components/parameters/TaskId.yaml"
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/UpdateTaskRequest.yaml"
+  responses:
+    "200":
+      description: Обновлённая задача
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/TaskResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"
+    "409":
+      $ref: "../components/responses/Conflict.yaml"
+
+delete:
+  operationId: deleteTask
+  summary: Удалить задачу
+  description: Выполняет soft delete через deleted_at; удалённая задача не возвращается в списках.
+  tags: [Tasks]
+  security:
+    - bearerAuth: []
+  parameters:
+    - $ref: "../components/parameters/TaskId.yaml"
+  responses:
+    "204":
+      description: Задача удалена
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"
