@@ -1,23 +1,70 @@
 package com.chorly.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.chorly.app.data.auth.TokenStorage
 import com.chorly.app.navigation.AppNavHost
 import com.chorly.app.ui.theme.ChorlyTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    private val tokenStorage by lazy {
+        TokenStorage(applicationContext)
+    }
+
+    private var authCompleted by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        handleAuthLink(intent)
+
         setContent {
             ChorlyTheme {
-                AppNavHost()
+                AppNavHost(
+                    authCompleted = authCompleted
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthLink(intent)
+    }
+
+    private fun handleAuthLink(intent: Intent?) {
+        val fragment = intent?.data?.fragment ?: return
+
+        val parameters = Uri.parse("https://chorly.local/?$fragment")
+
+        val accessToken = parameters.getQueryParameter("accessToken")
+        val refreshToken = parameters.getQueryParameter("refreshToken")
+
+        if (accessToken.isNullOrBlank() || refreshToken.isNullOrBlank()) {
+            return
+        }
+
+        lifecycleScope.launch {
+            tokenStorage.saveTokens(
+                accessToken = accessToken,
+                refreshToken = refreshToken
+            )
+
+            authCompleted = true
         }
     }
 }
