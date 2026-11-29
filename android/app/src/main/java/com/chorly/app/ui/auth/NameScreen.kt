@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chorly.app.R
 
-private val NamePurple = Color(0xFF65438D)
+private val NamePurple = Color(0xFF7655A5)
 private val NameText = Color(0xFF182724)
 private val NameMuted = Color(0xFF63716D)
 private val NameField = Color(0xFFF0F6F3)

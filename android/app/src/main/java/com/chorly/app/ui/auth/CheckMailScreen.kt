@@ -1,30 +1,22 @@
 package com.chorly.app.ui.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,10 +25,11 @@ import androidx.compose.ui.unit.sp
 import com.chorly.app.R
 import kotlinx.coroutines.delay
 
-private val MailPurple = Color(0xFF65438D)
-private val MailText = Color(0xFF182724)
-private val MailMuted = Color(0xFF63716D)
-private val MailBorder = Color(0xFFC8D8D2)
+private val MailPurple = Color(0xFF7655A5)
+private val MailText = Color(0xFF392477)
+private val MailMuted = Color(0xFF8069A9)
+private val MailBorder = Color(0xFFDCCBFA)
+private val BubbleBackground = Color(0xFFFCF9FF)
 
 @Composable
 fun CheckMailScreen(
@@ -63,15 +56,75 @@ fun CheckMailScreen(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(120.dp))
+        Spacer(modifier = Modifier.height(65.dp))
 
-        Image(
-            painter = painterResource(R.drawable.check_mail_illustration),
-            contentDescription = "Конверт",
-            modifier = Modifier.size(120.dp)
-        )
+        // Конверт и Швабрик
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(185.dp)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.mail_envelope),
+                contentDescription = "Конверт",
+                modifier = Modifier
+                    .size(155.dp)
+                    .align(Alignment.CenterStart)
+                    .offset(x = 10.dp),
+                contentScale = ContentScale.Fit
+            )
 
-        Spacer(modifier = Modifier.height(30.dp))
+            Image(
+                painter = painterResource(R.drawable.shvabrik_mascot),
+                contentDescription = "Швабрик",
+                modifier = Modifier
+                    .width(145.dp)
+                    .height(155.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-18).dp),
+                contentScale = ContentScale.Fit
+            )
+
+            // Облачко Швабрика
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(15.dp)
+                        .align(Alignment.BottomEnd)
+                        .offset(x = (-28).dp, y = 5.dp)
+                        .rotate(45f)
+                        .background(
+                            BubbleBackground,
+                            RoundedCornerShape(3.dp)
+                        )
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = BubbleBackground,
+                    border = BorderStroke(2.dp, MailBorder)
+                ) {
+                    Text(
+                        text = "Письмо уже\nотправлено!",
+                        modifier = Modifier.padding(
+                            horizontal = 17.dp,
+                            vertical = 13.dp
+                        ),
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MailPurple,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
             text = "Проверьте почту",
@@ -87,7 +140,7 @@ fun CheckMailScreen(
         Text(
             text = "Мы отправили ссылку для входа на",
             fontSize = 15.sp,
-            color = MailMuted,
+            color = MailText,
             textAlign = TextAlign.Center
         )
 
@@ -143,10 +196,7 @@ fun CheckMailScreen(
                 .fillMaxWidth()
                 .height(57.dp),
             shape = RoundedCornerShape(30.dp),
-            border = androidx.compose.foundation.BorderStroke(
-                2.dp,
-                MailBorder
-            )
+            border = BorderStroke(2.dp, MailPurple)
         ) {
             Text(
                 text = if (secondsLeft > 0) {
@@ -155,7 +205,8 @@ fun CheckMailScreen(
                     "Отправить ссылку повторно"
                 },
                 fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = MailPurple
             )
         }
 
@@ -174,3 +225,5 @@ fun CheckMailScreen(
         }
     }
 }
+
+
