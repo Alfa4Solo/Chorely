@@ -1,0 +1,27 @@
+type: object
+required: [familyGroupId, name, points]
+properties:
+  familyGroupId:
+    type: integer
+    format: int64
+  assigneeId:
+    type: integer
+    format: int64
+    nullable: true
+    description: Если не указан, задача остаётся невзятой
+  name:
+    type: string
+    minLength: 1
+    maxLength: 200
+  description:
+    type: string
+    nullable: true
+    maxLength: 1000
+  points:
+    type: integer
+    minimum: 0
+    maximum: 10000
+  dueAt:
+    type: string
+    format: date
+    nullable: true

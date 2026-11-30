@@ -1,0 +1,39 @@
+type: object
+required: [taskId, familyGroupId, creatorId, name, status, points, periodId, createdAt, updatedAt]
+properties:
+  taskId:
+    type: integer
+    format: int64
+  familyGroupId:
+    type: integer
+    format: int64
+  creatorId:
+    type: integer
+    format: int64
+  assigneeId:
+    type: integer
+    format: int64
+    nullable: true
+  name:
+    type: string
+  description:
+    type: string
+    nullable: true
+  status:
+    type: string
+    enum: [todo, in_progress, pending_approve, done]
+  points:
+    type: integer
+  dueAt:
+    type: string
+    format: date
+    nullable: true
+  periodId:
+    type: integer
+    format: int64
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time
