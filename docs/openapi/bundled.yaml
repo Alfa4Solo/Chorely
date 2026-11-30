@@ -470,6 +470,94 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 "404":
                     $ref: '#/components/responses/NotFound'
+    /families/{familyGroupId}/bank:
+        get:
+            operationId: getFamilyBank
+            summary: Получить семейный банк
+            description: Банк является отдельным счётчиком; при approve задачи в него добавляется 100% очков задачи.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Текущий баланс семейного банка
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BankResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+    /families/{familyGroupId}/rating:
+        get:
+            operationId: getFamilyRating
+            summary: Получить рейтинг семьи
+            description: Рейтинг считается по accrual-транзакциям текущего активного периода. Участники без очков возвращаются с 0.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Рейтинг участников семьи
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/RatingEntryResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+    /families/{familyGroupId}/history:
+        get:
+            operationId: getFamilyTaskHistory
+            summary: Получить историю выполненных задач
+            description: parent видит всю историю семьи; child видит только свои выполненные задачи.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: История выполненных задач
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/TaskHistoryEntryResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
     /tasks:
         get:
             operationId: listTasks
@@ -765,6 +853,53 @@ components:
                     schema:
                         $ref: '#/components/schemas/Error'
     schemas:
+        BankResponse:
+            type: object
+            required: [familyGroupId, balance]
+            properties:
+                familyGroupId:
+                    type: integer
+                    format: int64
+                balance:
+                    type: integer
+                    minimum: 0
+        RatingEntryResponse:
+            type: object
+            required: [userId, name, points, rank]
+            properties:
+                userId:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                roleDisplayName:
+                    type: string
+                    nullable: true
+                points:
+                    type: integer
+                    minimum: 0
+                rank:
+                    type: integer
+                    minimum: 1
+        TaskHistoryEntryResponse:
+            type: object
+            required: [taskId, name, points, completedAt]
+            properties:
+                taskId:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                assigneeId:
+                    type: integer
+                    format: int64
+                    nullable: true
+                points:
+                    type: integer
+                    minimum: 0
+                completedAt:
+                    type: string
+                    format: date-time
         CreateTaskRequest:
             type: object
             required: [familyGroupId, name, points]

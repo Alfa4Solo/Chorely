@@ -1,0 +1,17 @@
+type: object
+required: [userId, name, points, rank]
+properties:
+  userId:
+    type: integer
+    format: int64
+  name:
+    type: string
+  roleDisplayName:
+    type: string
+    nullable: true
+  points:
+    type: integer
+    minimum: 0
+  rank:
+    type: integer
+    minimum: 1
