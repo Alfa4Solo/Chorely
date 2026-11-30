@@ -133,4 +133,21 @@ const (
 		          task_name, description, status, points, due_at,
 		          period_id, created_at, updated_at, deleted_at
 	`
+
+	InsertPointsTransaction = `
+		INSERT INTO points_transactions (family_group_id, user_id, task_id, amount, type)
+		VALUES ($1, $2, $3, $4, $5)
+	`
+
+	EnsureBank = `
+		INSERT INTO banks (family_group_id, balance)
+		VALUES ($1, 0)
+		ON CONFLICT (family_group_id) DO NOTHING
+	`
+
+	AddBankBalance = `
+		UPDATE banks
+		SET balance = balance + $2
+		WHERE family_group_id = $1
+	`
 )

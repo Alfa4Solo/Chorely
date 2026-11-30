@@ -218,11 +218,11 @@ func (r *TaskRepository) CompleteTask(ctx context.Context, userID, taskID int64,
 }
 
 func (r *TaskRepository) ApproveTask(ctx context.Context, requesterID, taskID int64, now time.Time) (*models.Task, error) {
-	return r.transitionParentTask(ctx, requesterID, taskID, now, ApproveTask, "approve task")
+	return r.transitionParentTask(ctx, requesterID, taskID, now, ApproveTask, "approve task", true)
 }
 
 func (r *TaskRepository) RejectTask(ctx context.Context, requesterID, taskID int64, now time.Time) (*models.Task, error) {
-	return r.transitionParentTask(ctx, requesterID, taskID, now, RejectTask, "reject task")
+	return r.transitionParentTask(ctx, requesterID, taskID, now, RejectTask, "reject task", false)
 }
 
 func (r *TaskRepository) transitionAssignedTask(ctx context.Context, userID, taskID int64, now time.Time, requiredStatus string, query string, action string) (*models.Task, error) {
@@ -256,7 +256,7 @@ func (r *TaskRepository) transitionAssignedTask(ctx context.Context, userID, tas
 	return updated, nil
 }
 
-func (r *TaskRepository) transitionParentTask(ctx context.Context, requesterID, taskID int64, now time.Time, query string, action string) (*models.Task, error) {
+func (r *TaskRepository) transitionParentTask(ctx context.Context, requesterID, taskID int64, now time.Time, query string, action string, accruePoints bool) (*models.Task, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin %s transaction: %w", action, err)
@@ -275,10 +275,47 @@ func (r *TaskRepository) transitionParentTask(ctx context.Context, requesterID, 
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", action, err)
 	}
+	if accruePoints {
+		if err := accrueTaskPoints(ctx, tx, updated); err != nil {
+			return nil, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit %s transaction: %w", action, err)
 	}
 	return updated, nil
+}
+
+func accrueTaskPoints(ctx context.Context, tx *sql.Tx, item *models.Task) error {
+	if item.AssigneeID == nil || item.Points <= 0 {
+		return nil
+	}
+
+	if _, err := tx.ExecContext(ctx, InsertPointsTransaction,
+		item.FamilyGroupID,
+		*item.AssigneeID,
+		item.ID,
+		item.Points,
+		"accrual",
+	); err != nil {
+		return fmt.Errorf("insert points accrual: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, EnsureBank, item.FamilyGroupID); err != nil {
+		return fmt.Errorf("ensure family bank: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, AddBankBalance, item.FamilyGroupID, item.Points); err != nil {
+		return fmt.Errorf("add bank balance: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, InsertPointsTransaction,
+		item.FamilyGroupID,
+		*item.AssigneeID,
+		item.ID,
+		item.Points,
+		"bank_deposit",
+	); err != nil {
+		return fmt.Errorf("insert bank deposit: %w", err)
+	}
+	return nil
 }
 
 func lockTaskAndCheckParent(ctx context.Context, tx *sql.Tx, requesterID, taskID int64) (*models.Task, string, error) {
