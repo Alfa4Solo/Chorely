@@ -168,7 +168,7 @@ func newTestRouter(t *testing.T, repository *fakeRepository) *http.ServeMux {
 
 	secret := []byte("01234567890123456789012345678901")
 	mux := http.NewServeMux()
-	MapFamilyRoutes(mux, handler, middleware.RequireAuth(secret), false)
+	MapFamilyRoutes(mux, handler, middleware.RequireAuth(secret), false, Subroutes{})
 	return mux
 }
 

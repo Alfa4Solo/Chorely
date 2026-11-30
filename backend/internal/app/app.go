@@ -21,6 +21,9 @@ import (
 	familyService "chorly/m/internal/family/service"
 	familyHTTP "chorly/m/internal/family/transport/http"
 	"chorly/m/internal/middleware"
+	pointsRepository "chorly/m/internal/points/repository"
+	pointsService "chorly/m/internal/points/service"
+	pointsHTTP "chorly/m/internal/points/transport/http"
 	"chorly/m/internal/server"
 	taskRepository "chorly/m/internal/task/repository"
 	taskService "chorly/m/internal/task/service"
@@ -89,12 +92,24 @@ func Run(cfg *config.Config) (*App, error) {
 	}
 	taskHandler := taskHTTP.NewHandler(taskSvc, logger)
 
+	pointsRepo := pointsRepository.NewPointsRepository(db)
+	pointsSvc, err := pointsService.NewService(pointsRepo)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	pointsHandler := pointsHTTP.NewHandler(pointsSvc, logger)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	authHTTP.MapAuthRoutes(mux, authHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders)
-	familyHTTP.MapFamilyRoutes(mux, familyHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders)
+	familyHTTP.MapFamilyRoutes(mux, familyHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders, familyHTTP.Subroutes{
+		Bank:    pointsHandler.GetBank,
+		Rating:  pointsHandler.GetRating,
+		History: pointsHandler.GetHistory,
+	})
 	taskHTTP.MapTaskRoutes(mux, taskHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)))
 
 	httpServer, err := server.New(cfg, logger, mux)
