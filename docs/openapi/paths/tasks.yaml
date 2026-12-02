@@ -1,0 +1,58 @@
+get:
+  operationId: listTasks
+  summary: Получить задачи семьи
+  description: parent видит все задачи семьи; child видит назначенные ему задачи и невзятые задачи в todo.
+  tags: [Tasks]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: family_id
+      in: query
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "200":
+      description: Список задач
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "../components/schemas/TaskResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+
+post:
+  operationId: createTask
+  summary: Создать задачу
+  description: Создать может parent. Если assigneeId не указан, задача остаётся невзятой и видна child как todo.
+  tags: [Tasks]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/CreateTaskRequest.yaml"
+  responses:
+    "201":
+      description: Задача создана
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/TaskResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"

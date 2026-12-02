@@ -1,0 +1,18 @@
+type: object
+required: [taskId, name, points, completedAt]
+properties:
+  taskId:
+    type: integer
+    format: int64
+  name:
+    type: string
+  assigneeId:
+    type: integer
+    format: int64
+    nullable: true
+  points:
+    type: integer
+    minimum: 0
+  completedAt:
+    type: string
+    format: date-time

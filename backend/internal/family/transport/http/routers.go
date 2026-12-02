@@ -8,13 +8,19 @@ import (
 	"chorly/m/internal/middleware"
 )
 
+type Subroutes struct {
+	Bank    http.HandlerFunc
+	Rating  http.HandlerFunc
+	History http.HandlerFunc
+}
+
 // MapFamilyRoutes регистрирует маршруты фичи family и её middleware.
-func MapFamilyRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http.Handler) http.Handler, trustProxyHeaders bool) {
+func MapFamilyRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http.Handler) http.Handler, trustProxyHeaders bool, subroutes Subroutes) {
 	familyMux := http.NewServeMux()
 	joinLimiter := middleware.RateLimitMiddleware(20, 15*time.Minute, trustProxyHeaders)
 
 	familyMux.Handle("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handler.routeGet(w, r, joinLimiter(http.HandlerFunc(handler.GetJoinPreview)))
+		handler.routeGet(w, r, joinLimiter(http.HandlerFunc(handler.GetJoinPreview)), subroutes)
 	}))
 	familyMux.Handle("/", methodHandler(http.MethodPost, http.HandlerFunc(handler.CreateFamily)))
 	familyMux.Handle("POST /join", joinLimiter(http.HandlerFunc(handler.JoinFamily)))
@@ -26,7 +32,7 @@ func MapFamilyRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http
 	mux.Handle("/api/families/", requireAuth(http.StripPrefix("/api/families", familyMux)))
 }
 
-func (h *Handler) routeGet(w http.ResponseWriter, r *http.Request, joinPreview http.Handler) {
+func (h *Handler) routeGet(w http.ResponseWriter, r *http.Request, joinPreview http.Handler, subroutes Subroutes) {
 	path := strings.Trim(r.URL.Path, "/")
 	if path == "" {
 		h.writeError(w, r, http.StatusNotFound, "NOT_FOUND", "Маршрут не найден")
@@ -44,6 +50,15 @@ func (h *Handler) routeGet(w http.ResponseWriter, r *http.Request, joinPreview h
 	case len(segments) == 2 && segments[1] == "members":
 		r.SetPathValue("familyGroupId", segments[0])
 		h.ListMembers(w, r)
+	case len(segments) == 2 && segments[1] == "bank" && subroutes.Bank != nil:
+		r.SetPathValue("familyGroupId", segments[0])
+		subroutes.Bank(w, r)
+	case len(segments) == 2 && segments[1] == "rating" && subroutes.Rating != nil:
+		r.SetPathValue("familyGroupId", segments[0])
+		subroutes.Rating(w, r)
+	case len(segments) == 2 && segments[1] == "history" && subroutes.History != nil:
+		r.SetPathValue("familyGroupId", segments[0])
+		subroutes.History(w, r)
 	default:
 		h.writeError(w, r, http.StatusNotFound, "NOT_FOUND", "Маршрут не найден")
 	}

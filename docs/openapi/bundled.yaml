@@ -470,7 +470,345 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 "404":
                     $ref: '#/components/responses/NotFound'
+    /families/{familyGroupId}/bank:
+        get:
+            operationId: getFamilyBank
+            summary: Получить семейный банк
+            description: Банк является отдельным счётчиком; при approve задачи в него добавляется 100% очков задачи.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Текущий баланс семейного банка
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BankResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+    /families/{familyGroupId}/rating:
+        get:
+            operationId: getFamilyRating
+            summary: Получить рейтинг семьи
+            description: Рейтинг считается по accrual-транзакциям текущего активного периода. Участники без очков возвращаются с 0.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Рейтинг участников семьи
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/RatingEntryResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+    /families/{familyGroupId}/history:
+        get:
+            operationId: getFamilyTaskHistory
+            summary: Получить историю выполненных задач
+            description: parent видит всю историю семьи; child видит только свои выполненные задачи.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: История выполненных задач
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/TaskHistoryEntryResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+    /tasks:
+        get:
+            operationId: listTasks
+            summary: Получить задачи семьи
+            description: parent видит все задачи семьи; child видит назначенные ему задачи и невзятые задачи в todo.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: family_id
+                  in: query
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Список задач
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+        post:
+            operationId: createTask
+            summary: Создать задачу
+            description: Создать может parent. Если assigneeId не указан, задача остаётся невзятой и видна child как todo.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateTaskRequest'
+            responses:
+                "201":
+                    description: Задача создана
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+    /tasks/{taskId}:
+        get:
+            operationId: getTask
+            summary: Получить задачу
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            responses:
+                "200":
+                    description: Задача
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+        patch:
+            operationId: updateTask
+            summary: Редактировать задачу
+            description: Редактировать может parent. Статус меняется только через workflow endpoint'ы.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateTaskRequest'
+            responses:
+                "200":
+                    description: Обновлённая задача
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+        delete:
+            operationId: deleteTask
+            summary: Удалить задачу
+            description: Выполняет soft delete через deleted_at; удалённая задача не возвращается в списках.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            responses:
+                "204":
+                    description: Задача удалена
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+    /tasks/{taskId}/do:
+        patch:
+            operationId: doTask
+            summary: Взять задачу в работу
+            description: Переводит todo в in_progress. Если задача невзятая, текущий пользователь становится исполнителем.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            responses:
+                "200":
+                    description: Задача в работе
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /tasks/{taskId}/complete:
+        patch:
+            operationId: completeTask
+            summary: Отметить задачу выполненной
+            description: Исполнитель переводит in_progress в pending_approve. Подтверждение parent обязательно.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            responses:
+                "200":
+                    description: Задача ожидает подтверждения
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /tasks/{taskId}/approve:
+        patch:
+            operationId: approveTask
+            summary: Подтвердить выполнение задачи
+            description: parent переводит pending_approve в done. Начисление очков выполняется отдельной логикой Sprint 4.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            responses:
+                "200":
+                    description: Задача подтверждена
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /tasks/{taskId}/reject:
+        patch:
+            operationId: rejectTask
+            summary: Отклонить выполнение задачи
+            description: parent возвращает pending_approve в in_progress.
+            tags: [Tasks]
+            security:
+                - bearerAuth: []
+            parameters:
+                - $ref: '#/components/parameters/TaskId'
+            responses:
+                "200":
+                    description: Задача возвращена в работу
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaskResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
 components:
+    parameters:
+        TaskId:
+            name: taskId
+            in: path
+            required: true
+            schema:
+                type: integer
+                format: int64
     securitySchemes:
         bearerAuth:
             type: http
@@ -515,6 +853,147 @@ components:
                     schema:
                         $ref: '#/components/schemas/Error'
     schemas:
+        BankResponse:
+            type: object
+            required: [familyGroupId, balance]
+            properties:
+                familyGroupId:
+                    type: integer
+                    format: int64
+                balance:
+                    type: integer
+                    minimum: 0
+        RatingEntryResponse:
+            type: object
+            required: [userId, name, points, rank]
+            properties:
+                userId:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                roleDisplayName:
+                    type: string
+                    nullable: true
+                points:
+                    type: integer
+                    minimum: 0
+                rank:
+                    type: integer
+                    minimum: 1
+        TaskHistoryEntryResponse:
+            type: object
+            required: [taskId, name, points, completedAt]
+            properties:
+                taskId:
+                    type: integer
+                    format: int64
+                name:
+                    type: string
+                assigneeId:
+                    type: integer
+                    format: int64
+                    nullable: true
+                points:
+                    type: integer
+                    minimum: 0
+                completedAt:
+                    type: string
+                    format: date-time
+        CreateTaskRequest:
+            type: object
+            required: [familyGroupId, name, points]
+            properties:
+                familyGroupId:
+                    type: integer
+                    format: int64
+                assigneeId:
+                    type: integer
+                    format: int64
+                    nullable: true
+                    description: Если не указан, задача остаётся невзятой
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                description:
+                    type: string
+                    nullable: true
+                    maxLength: 1000
+                points:
+                    type: integer
+                    minimum: 0
+                    maximum: 10000
+                dueAt:
+                    type: string
+                    format: date
+                    nullable: true
+        UpdateTaskRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                description:
+                    type: string
+                    nullable: true
+                    maxLength: 1000
+                    description: null очищает описание
+                assigneeId:
+                    type: integer
+                    format: int64
+                    nullable: true
+                    description: null снимает исполнителя; менять можно только задачу в todo
+                points:
+                    type: integer
+                    minimum: 0
+                    maximum: 10000
+                dueAt:
+                    type: string
+                    format: date
+                    nullable: true
+                    description: null очищает срок
+        TaskResponse:
+            type: object
+            required: [taskId, familyGroupId, creatorId, name, status, points, periodId, createdAt, updatedAt]
+            properties:
+                taskId:
+                    type: integer
+                    format: int64
+                familyGroupId:
+                    type: integer
+                    format: int64
+                creatorId:
+                    type: integer
+                    format: int64
+                assigneeId:
+                    type: integer
+                    format: int64
+                    nullable: true
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+                status:
+                    type: string
+                    enum: [todo, in_progress, pending_approve, done]
+                points:
+                    type: integer
+                dueAt:
+                    type: string
+                    format: date
+                    nullable: true
+                periodId:
+                    type: integer
+                    format: int64
+                createdAt:
+                    type: string
+                    format: date-time
+                updatedAt:
+                    type: string
+                    format: date-time
         MagicLinkRequest:
             type: object
             required: [email]

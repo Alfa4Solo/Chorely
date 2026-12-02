@@ -55,11 +55,32 @@ paths:
     $ref: "./paths/families.familyGroupId.members.userId.role.yaml"
   /families/{familyGroupId}/members/{userId}/role-name:
     $ref: "./paths/families.familyGroupId.members.userId.role-name.yaml"
+  /families/{familyGroupId}/bank:
+    $ref: "./paths/families.familyGroupId.bank.yaml"
+  /families/{familyGroupId}/rating:
+    $ref: "./paths/families.familyGroupId.rating.yaml"
+  /families/{familyGroupId}/history:
+    $ref: "./paths/families.familyGroupId.history.yaml"
+  /tasks:
+    $ref: "./paths/tasks.yaml"
+  /tasks/{taskId}:
+    $ref: "./paths/tasks.taskId.yaml"
+  /tasks/{taskId}/do:
+    $ref: "./paths/tasks.taskId.do.yaml"
+  /tasks/{taskId}/complete:
+    $ref: "./paths/tasks.taskId.complete.yaml"
+  /tasks/{taskId}/approve:
+    $ref: "./paths/tasks.taskId.approve.yaml"
+  /tasks/{taskId}/reject:
+    $ref: "./paths/tasks.taskId.reject.yaml"
 
 components:
   securitySchemes:
     bearerAuth:
       $ref: "./components/securitySchemes/BearerAuth.yaml"
+  parameters:
+    TaskId:
+      $ref: "./components/parameters/TaskId.yaml"
   responses:
     BadRequest:
       $ref: "./components/responses/BadRequest.yaml"
@@ -102,3 +123,15 @@ components:
       $ref: "./components/schemas/UpdateFamilyMemberRoleRequest.yaml"
     UpdateFamilyMemberRoleNameRequest:
       $ref: "./components/schemas/UpdateFamilyMemberRoleNameRequest.yaml"
+    CreateTaskRequest:
+      $ref: "./components/schemas/CreateTaskRequest.yaml"
+    UpdateTaskRequest:
+      $ref: "./components/schemas/UpdateTaskRequest.yaml"
+    TaskResponse:
+      $ref: "./components/schemas/TaskResponse.yaml"
+    BankResponse:
+      $ref: "./components/schemas/BankResponse.yaml"
+    RatingEntryResponse:
+      $ref: "./components/schemas/RatingEntryResponse.yaml"
+    TaskHistoryEntryResponse:
+      $ref: "./components/schemas/TaskHistoryEntryResponse.yaml"
