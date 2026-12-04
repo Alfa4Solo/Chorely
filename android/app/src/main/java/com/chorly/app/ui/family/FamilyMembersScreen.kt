@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -74,6 +74,7 @@ fun FamilyMembersScreen(
     onSettingsClick: () -> Unit = {},
     onMemberClick: (Long) -> Unit = {},
     onCopyInviteCode: (String) -> Unit = {},
+    onCopyInviteLink: () -> Unit = {},
     onHomeClick: () -> Unit = {},
     onTasksClick: () -> Unit = {},
     onPointsClick: () -> Unit = {},
@@ -164,6 +165,7 @@ fun FamilyMembersScreen(
             InviteCodeCard(
                 code = code,
                 onCopy = { onCopyInviteCode(code) },
+                onInviteFriends = onCopyInviteLink,
                 modifier = Modifier.padding(
                     start = 22.dp,
                     end = 22.dp,
@@ -310,6 +312,7 @@ private fun MemberRow(
 private fun InviteCodeCard(
     code: String,
     onCopy: () -> Unit,
+    onInviteFriends: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -388,7 +391,7 @@ private fun InviteCodeCard(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onCopy)
+                .clickable(onClick = onInviteFriends)
                 .padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -474,6 +477,7 @@ private fun FamilyBottomBar(
         }
     }
 }
+
 @Composable
 private fun BottomItem(
     icon: String,

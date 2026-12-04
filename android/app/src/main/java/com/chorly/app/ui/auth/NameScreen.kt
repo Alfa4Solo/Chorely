@@ -4,8 +4,10 @@ package com.chorly.app.ui.auth
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -34,12 +36,18 @@ private val NameBorder = Color(0xFFDCCBFA)
 fun NameScreen(
     onContinue: (String) -> Unit = {}
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by remember {
+        mutableStateOf("")
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.White)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -135,10 +143,12 @@ fun NameScreen(
             )
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(28.dp))
 
         Button(
-            onClick = { onContinue(name.trim()) },
+            onClick = {
+                onContinue(name.trim())
+            },
             enabled = name.isNotBlank(),
             modifier = Modifier
                 .fillMaxWidth()
@@ -146,7 +156,9 @@ fun NameScreen(
             shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = NamePurple,
-                disabledContainerColor = NamePurple.copy(alpha = 0.45f)
+                contentColor = Color.White,
+                disabledContainerColor = NamePurple.copy(alpha = 0.65f),
+                disabledContentColor = Color.White
             )
         ) {
             Text(
@@ -160,3 +172,4 @@ fun NameScreen(
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
+

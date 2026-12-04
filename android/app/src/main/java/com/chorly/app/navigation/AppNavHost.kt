@@ -1,20 +1,30 @@
+
 package com.chorly.app.navigation
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.text.AnnotatedString
+import androidx.core.net.toUri
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.chorly.app.ui.PrivacyPolicyScreen
+import com.chorly.app.ui.auth.AuthViewModel
 import com.chorly.app.ui.auth.CheckMailScreen
 import com.chorly.app.ui.auth.EmailScreen
 import com.chorly.app.ui.auth.NameScreen
@@ -25,13 +35,16 @@ import com.chorly.app.ui.family.FamilyMemberUi
 import com.chorly.app.ui.family.FamilyRatingUi
 import com.chorly.app.ui.family.FamilyUi
 import com.chorly.app.ui.family.JoinFamilyScreen
+import com.chorly.app.ui.health.HealthScreen
 import com.chorly.app.ui.splash.SplashScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun AppNavHost(authCompleted: Boolean = false) {
     val navController = rememberNavController()
+    val context = LocalContext.current
 
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -60,11 +73,17 @@ fun AppNavHost(authCompleted: Boolean = false) {
         startDestination = AppRoutes.SPLASH,
         modifier = Modifier.fillMaxSize()
     ) {
+        // Проверка соединения с backend
+        composable(AppRoutes.HEALTH) {
+            HealthScreen(
+                viewModel = hiltViewModel()
+            )
+        }
 
         // Заставка
         composable(AppRoutes.SPLASH) {
             LaunchedEffect(Unit) {
-                delay(2000)
+                delay(2.seconds)
 
                 navController.navigate(AppRoutes.EMAIL) {
                     popUpTo(AppRoutes.SPLASH) {
@@ -76,23 +95,77 @@ fun AppNavHost(authCompleted: Boolean = false) {
             SplashScreen()
         }
 
-        // Ввод почты
+        // Ввод почты и отправка magic-link
         composable(AppRoutes.EMAIL) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            val uiState by authViewModel.uiState.collectAsState()
+
+            LaunchedEffect(uiState.isSuccess) {
+                if (uiState.isSuccess) {
+                    navController.navigate(AppRoutes.CHECK_MAIL)
+                }
+            }
+
             EmailScreen(
                 onGetLink = { email ->
                     enteredEmail = email
-                    navController.navigate(AppRoutes.CHECK_MAIL)
+                    authViewModel.sendMagicLink(email)
+                },
+                isLoading = uiState.isLoading,
+                error = uiState.error,
+                onPrivacyPolicy = {
+                    navController.navigate(AppRoutes.PRIVACY_POLICY)
+                }
+            )
+        }
+
+        // Политика конфиденциальности
+        composable(AppRoutes.PRIVACY_POLICY) {
+            PrivacyPolicyScreen(
+                onBack = {
+                    navController.popBackStack()
                 }
             )
         }
 
         // Проверка почты
-        composable(AppRoutes.CHECK_MAIL) {
+        composable(AppRoutes.CHECK_MAIL) { checkMailEntry ->
+            val emailEntry = remember(checkMailEntry) {
+                navController.getBackStackEntry(AppRoutes.EMAIL)
+            }
+
+            val authViewModel: AuthViewModel = hiltViewModel(emailEntry)
+
             CheckMailScreen(
                 email = enteredEmail,
+
+                onOpenMail = {
+                    val emailIntent = Intent(
+                        Intent.ACTION_SENDTO,
+                        "mailto:".toUri()
+                    )
+
+                    try {
+                        context.startActivity(
+                            Intent.createChooser(
+                                emailIntent,
+                                "Выберите почтовое приложение"
+                            )
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            "На устройстве не найдено почтовое приложение",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+
                 onChangeEmail = {
+                    authViewModel.resetState()
                     navController.popBackStack()
                 },
+
                 onTestContinue = {
                     navController.navigate(AppRoutes.NAME)
                 }
@@ -131,8 +204,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     navController.popBackStack()
                 },
                 onCreate = { familyName ->
-                    // Временно: демонстрационный переход.
-                    // Позже здесь будет результат POST /families.
                     currentFamilyName = familyName
                     navController.navigate(AppRoutes.FAMILY_MEMBERS)
                 }
@@ -145,12 +216,10 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 onBack = {
                     navController.popBackStack()
                 },
-                onCheckCode = { code ->
-                    // Позже подключим GET /families/join/{code}.
+                onCheckCode = { _ ->
+                    // Позже подключим проверку кода через backend.
                 },
-                onJoinFamily = { code ->
-                    // Временно: демонстрационный переход.
-                    // Позже здесь будет результат POST /families/join.
+                onJoinFamily = { _ ->
                     currentFamilyName = "Наша семья"
                     navController.navigate(AppRoutes.FAMILY_MEMBERS)
                 }
@@ -229,6 +298,19 @@ fun AppNavHost(authCompleted: Boolean = false) {
                                 android.content.ClipData.newPlainText(
                                     "Код семьи",
                                     code
+                                )
+                            )
+                        )
+                    }
+                },
+
+                onCopyInviteLink = {
+                    scope.launch {
+                        clipboard.setClipEntry(
+                            ClipEntry(
+                                android.content.ClipData.newPlainText(
+                                    "Ссылка на RuStore",
+                                    "Ссылка на RuStore"
                                 )
                             )
                         )
