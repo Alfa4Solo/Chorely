@@ -4,8 +4,10 @@ package com.chorly.app.ui.family
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,10 +38,11 @@ fun CreateFamilyScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .background(FamilyBackground)
+            .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -133,7 +136,7 @@ fun CreateFamilyScreen(
             )
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Button(
             onClick = {
@@ -146,13 +149,16 @@ fun CreateFamilyScreen(
             shape = RoundedCornerShape(29.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = FamilyPurple,
-                disabledContainerColor = FamilyPurple.copy(alpha = 0.4f)
+                contentColor = Color.White,
+                disabledContainerColor = FamilyPurple.copy(alpha = 0.65f),
+                disabledContentColor = Color.White
             )
         ) {
             Text(
                 text = "Создать семью",
                 fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
 
