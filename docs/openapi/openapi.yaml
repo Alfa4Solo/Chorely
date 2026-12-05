@@ -25,6 +25,8 @@ tags:
     description: Доступ к профилю пользователя
   - name: Tasks
     description: Доступ к задачам пользователя
+  - name: Wishes
+    description: Желания и покупки за очки
 
 paths:
   /health:
@@ -55,8 +57,8 @@ paths:
     $ref: "./paths/families.familyGroupId.members.userId.role.yaml"
   /families/{familyGroupId}/members/{userId}/role-name:
     $ref: "./paths/families.familyGroupId.members.userId.role-name.yaml"
-  /families/{familyGroupId}/bank:
-    $ref: "./paths/families.familyGroupId.bank.yaml"
+  /families/{familyGroupId}/settings:
+    $ref: "./paths/families.familyGroupId.settings.yaml"
   /families/{familyGroupId}/rating:
     $ref: "./paths/families.familyGroupId.rating.yaml"
   /families/{familyGroupId}/history:
@@ -73,6 +75,16 @@ paths:
     $ref: "./paths/tasks.taskId.approve.yaml"
   /tasks/{taskId}/reject:
     $ref: "./paths/tasks.taskId.reject.yaml"
+  /wishes:
+    $ref: "./paths/wishes.yaml"
+  /wishes/{wishId}/approve:
+    $ref: "./paths/wishes.wishId.approve.yaml"
+  /wishes/{wishId}/reject:
+    $ref: "./paths/wishes.wishId.reject.yaml"
+  /wishes/{wishId}/buy:
+    $ref: "./paths/wishes.wishId.buy.yaml"
+  /wishes/{wishId}/fulfill:
+    $ref: "./paths/wishes.wishId.fulfill.yaml"
 
 components:
   securitySchemes:
@@ -129,8 +141,14 @@ components:
       $ref: "./components/schemas/UpdateTaskRequest.yaml"
     TaskResponse:
       $ref: "./components/schemas/TaskResponse.yaml"
-    BankResponse:
-      $ref: "./components/schemas/BankResponse.yaml"
+    FamilySettingsResponse:
+      $ref: "./components/schemas/FamilySettingsResponse.yaml"
+    UpdateFamilySettingsRequest:
+      $ref: "./components/schemas/UpdateFamilySettingsRequest.yaml"
+    CreateWishRequest:
+      $ref: "./components/schemas/CreateWishRequest.yaml"
+    WishResponse:
+      $ref: "./components/schemas/WishResponse.yaml"
     RatingEntryResponse:
       $ref: "./components/schemas/RatingEntryResponse.yaml"
     TaskHistoryEntryResponse:

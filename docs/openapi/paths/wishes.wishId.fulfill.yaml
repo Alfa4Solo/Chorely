@@ -1,0 +1,31 @@
+patch:
+  operationId: fulfillWish
+  summary: Отметить исполнение желания
+  description: parent отмечает купленное желание исполненным.
+  tags: [Wishes]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: wishId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "200":
+      description: Желание исполнено
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/WishResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"
+    "409":
+      $ref: "../components/responses/Conflict.yaml"

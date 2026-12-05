@@ -1,7 +1,7 @@
 patch:
   operationId: completeTask
   summary: Отметить задачу выполненной
-  description: Исполнитель переводит in_progress в pending_approve. Подтверждение parent обязательно.
+  description: Исполнитель завершает задачу. Если requireApproval=true, задача уходит в pending_approve; если false — сразу в done.
   tags: [Tasks]
   security:
     - bearerAuth: []

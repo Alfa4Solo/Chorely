@@ -25,6 +25,8 @@ tags:
       description: Доступ к профилю пользователя
     - name: Tasks
       description: Доступ к задачам пользователя
+    - name: Wishes
+      description: Желания и покупки за очки
 paths:
     /health:
         get:
@@ -470,11 +472,10 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 "404":
                     $ref: '#/components/responses/NotFound'
-    /families/{familyGroupId}/bank:
+    /families/{familyGroupId}/settings:
         get:
-            operationId: getFamilyBank
-            summary: Получить семейный банк
-            description: Банк является отдельным счётчиком; при approve задачи в него добавляется 100% очков задачи.
+            operationId: getFamilySettings
+            summary: Получить настройки семьи
             tags: [Family]
             security:
                 - bearerAuth: []
@@ -487,11 +488,44 @@ paths:
                     format: int64
             responses:
                 "200":
-                    description: Текущий баланс семейного банка
+                    description: Настройки семьи
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/BankResponse'
+                                $ref: '#/components/schemas/FamilySettingsResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+        patch:
+            operationId: updateFamilySettings
+            summary: Изменить настройки семьи
+            description: Изменять настройки может parent.
+            tags: [Family]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: familyGroupId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateFamilySettingsRequest'
+            responses:
+                "200":
+                    description: Обновлённые настройки
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FamilySettingsResponse'
                 "400":
                     $ref: '#/components/responses/BadRequest'
                 "401":
@@ -502,7 +536,7 @@ paths:
         get:
             operationId: getFamilyRating
             summary: Получить рейтинг семьи
-            description: Рейтинг считается по accrual-транзакциям текущего активного периода. Участники без очков возвращаются с 0.
+            description: Рейтинг считается по текущему балансу очков: начисления минус покупки желаний. Участники без очков возвращаются с 0.
             tags: [Family]
             security:
                 - bearerAuth: []
@@ -723,7 +757,7 @@ paths:
         patch:
             operationId: completeTask
             summary: Отметить задачу выполненной
-            description: Исполнитель переводит in_progress в pending_approve. Подтверждение parent обязательно.
+            description: Исполнитель завершает задачу. Если requireApproval=true, задача уходит в pending_approve; если false — сразу в done.
             tags: [Tasks]
             security:
                 - bearerAuth: []
@@ -800,6 +834,189 @@ paths:
                     $ref: '#/components/responses/NotFound'
                 "409":
                     $ref: '#/components/responses/Conflict'
+    /wishes:
+        get:
+            operationId: listWishes
+            summary: Получить желания семьи
+            description: parent видит все желания семьи; child видит только свои.
+            tags: [Wishes]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: family_id
+                  in: query
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Список желаний
+                    content:
+                        application/json:
+                            schema:
+                                type: array
+                                items:
+                                    $ref: '#/components/schemas/WishResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+        post:
+            operationId: createWish
+            summary: Создать желание
+            description: Создать желание может child. Родитель подтверждает цену через approve.
+            tags: [Wishes]
+            security:
+                - bearerAuth: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateWishRequest'
+            responses:
+                "201":
+                    description: Желание создано
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WishResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+    /wishes/{wishId}/approve:
+        patch:
+            operationId: approveWish
+            summary: Утвердить желание
+            description: parent подтверждает желание и его цену.
+            tags: [Wishes]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: wishId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Желание утверждено
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WishResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /wishes/{wishId}/reject:
+        patch:
+            operationId: rejectWish
+            summary: Отклонить желание
+            tags: [Wishes]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: wishId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Желание отклонено
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WishResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /wishes/{wishId}/buy:
+        post:
+            operationId: buyWish
+            summary: Купить желание за очки
+            description: Покупает автор желания после approve. Стоимость списывается с текущего баланса.
+            tags: [Wishes]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: wishId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Желание куплено
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WishResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
+    /wishes/{wishId}/fulfill:
+        patch:
+            operationId: fulfillWish
+            summary: Отметить исполнение желания
+            description: parent отмечает купленное желание исполненным.
+            tags: [Wishes]
+            security:
+                - bearerAuth: []
+            parameters:
+                - name: wishId
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Желание исполнено
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WishResponse'
+                "400":
+                    $ref: '#/components/responses/BadRequest'
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/NotFound'
+                "409":
+                    $ref: '#/components/responses/Conflict'
 components:
     parameters:
         TaskId:
@@ -853,16 +1070,78 @@ components:
                     schema:
                         $ref: '#/components/schemas/Error'
     schemas:
-        BankResponse:
+        FamilySettingsResponse:
             type: object
-            required: [familyGroupId, balance]
+            required: [familyGroupId, requireApproval]
             properties:
                 familyGroupId:
                     type: integer
                     format: int64
-                balance:
+                requireApproval:
+                    type: boolean
+        UpdateFamilySettingsRequest:
+            type: object
+            required: [requireApproval]
+            properties:
+                requireApproval:
+                    type: boolean
+        CreateWishRequest:
+            type: object
+            required: [familyGroupId, title, price]
+            properties:
+                familyGroupId:
                     type: integer
-                    minimum: 0
+                    format: int64
+                title:
+                    type: string
+                    minLength: 1
+                    maxLength: 200
+                description:
+                    type: string
+                    nullable: true
+                    maxLength: 1000
+                price:
+                    type: integer
+                    minimum: 1
+                    maximum: 100000
+        WishResponse:
+            type: object
+            required: [wishId, familyGroupId, createdBy, title, price, status, createdAt]
+            properties:
+                wishId:
+                    type: integer
+                    format: int64
+                familyGroupId:
+                    type: integer
+                    format: int64
+                createdBy:
+                    type: integer
+                    format: int64
+                title:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+                price:
+                    type: integer
+                status:
+                    type: string
+                    enum: [pending, approved, rejected, purchased, fulfilled]
+                approvedBy:
+                    type: integer
+                    format: int64
+                    nullable: true
+                createdAt:
+                    type: string
+                    format: date-time
+                purchasedAt:
+                    type: string
+                    format: date-time
+                    nullable: true
+                fulfilledAt:
+                    type: string
+                    format: date-time
+                    nullable: true
         RatingEntryResponse:
             type: object
             required: [userId, name, points, rank]
@@ -956,7 +1235,7 @@ components:
                     description: null очищает срок
         TaskResponse:
             type: object
-            required: [taskId, familyGroupId, creatorId, name, status, points, periodId, createdAt, updatedAt]
+            required: [taskId, familyGroupId, creatorId, name, status, points, createdAt, updatedAt]
             properties:
                 taskId:
                     type: integer
@@ -985,9 +1264,6 @@ components:
                     type: string
                     format: date
                     nullable: true
-                periodId:
-                    type: integer
-                    format: int64
                 createdAt:
                     type: string
                     format: date-time
