@@ -10,7 +10,6 @@ import (
 )
 
 type Repository interface {
-	GetBank(context.Context, int64, int64) (*models.Bank, error)
 	GetRating(context.Context, int64, int64) ([]models.RatingEntry, error)
 	GetHistory(context.Context, int64, int64) ([]models.TaskHistoryEntry, error)
 }
@@ -24,13 +23,6 @@ func NewService(repo Repository) (*Service, error) {
 		return nil, errors.New("points repository is nil")
 	}
 	return &Service{repository: repo}, nil
-}
-
-func (s *Service) GetBank(ctx context.Context, requesterID, familyGroupID int64) (*models.Bank, error) {
-	if err := validateIDs(requesterID, familyGroupID); err != nil {
-		return nil, err
-	}
-	return s.repository.GetBank(ctx, requesterID, familyGroupID)
 }
 
 func (s *Service) GetRating(ctx context.Context, requesterID, familyGroupID int64) ([]models.RatingEntry, error) {

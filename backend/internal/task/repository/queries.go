@@ -15,39 +15,29 @@ const (
 		WHERE u.user_id = $1 AND u.family_group_id = $2
 	`
 
-	FindActivePeriod = `
-		SELECT period_id
-		FROM periods
-		WHERE family_group_id = $1
-		  AND status = 'active'
-		  AND start_date <= $2::date
-		  AND end_date >= $2::date
-		ORDER BY start_date DESC, period_id DESC
-		LIMIT 1
-		FOR UPDATE
-	`
-
-	CreateActivePeriod = `
-		INSERT INTO periods (family_group_id, start_date, end_date, status)
-		VALUES ($1, $2::date, $2::date + 6, 'active')
-		RETURNING period_id
+	GetRequireApproval = `
+		SELECT COALESCE((
+			SELECT require_approval
+			FROM settings
+			WHERE family_group_id = $1
+		), TRUE)
 	`
 
 	CreateTask = `
 		INSERT INTO tasks (
 			family_group_id, creator_id, assignee_id, task_name,
-			description, points, due_at, period_id
+			description, points, due_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING task_id, family_group_id, creator_id, assignee_id,
 		          task_name, description, status, points, due_at,
-		          period_id, created_at, updated_at, deleted_at
+		          created_at, updated_at, deleted_at
 	`
 
 	GetTask = `
 		SELECT task_id, family_group_id, creator_id, assignee_id,
 		       task_name, description, status, points, due_at,
-		       period_id, created_at, updated_at, deleted_at
+		       created_at, updated_at, deleted_at
 		FROM tasks
 		WHERE task_id = $1 AND deleted_at IS NULL
 	`
@@ -59,7 +49,7 @@ const (
 	ListFamilyTasks = `
 		SELECT task_id, family_group_id, creator_id, assignee_id,
 		       task_name, description, status, points, due_at,
-		       period_id, created_at, updated_at, deleted_at
+		       created_at, updated_at, deleted_at
 		FROM tasks
 		WHERE family_group_id = $1 AND deleted_at IS NULL
 		ORDER BY created_at DESC, task_id DESC
@@ -68,7 +58,7 @@ const (
 	ListVisibleChildTasks = `
 		SELECT task_id, family_group_id, creator_id, assignee_id,
 		       task_name, description, status, points, due_at,
-		       period_id, created_at, updated_at, deleted_at
+		       created_at, updated_at, deleted_at
 		FROM tasks
 		WHERE family_group_id = $1
 		  AND deleted_at IS NULL
@@ -87,7 +77,7 @@ const (
 		WHERE task_id = $1 AND deleted_at IS NULL
 		RETURNING task_id, family_group_id, creator_id, assignee_id,
 		          task_name, description, status, points, due_at,
-		          period_id, created_at, updated_at, deleted_at
+		          created_at, updated_at, deleted_at
 	`
 
 	SoftDeleteTask = `
@@ -104,7 +94,7 @@ const (
 		WHERE task_id = $1 AND deleted_at IS NULL
 		RETURNING task_id, family_group_id, creator_id, assignee_id,
 		          task_name, description, status, points, due_at,
-		          period_id, created_at, updated_at, deleted_at
+		          created_at, updated_at, deleted_at
 	`
 
 	CompleteTask = `
@@ -113,7 +103,16 @@ const (
 		WHERE task_id = $1 AND deleted_at IS NULL
 		RETURNING task_id, family_group_id, creator_id, assignee_id,
 		          task_name, description, status, points, due_at,
-		          period_id, created_at, updated_at, deleted_at
+		          created_at, updated_at, deleted_at
+	`
+
+	CompleteTaskDirectly = `
+		UPDATE tasks
+		SET status = 'done', updated_at = $2
+		WHERE task_id = $1 AND deleted_at IS NULL
+		RETURNING task_id, family_group_id, creator_id, assignee_id,
+		          task_name, description, status, points, due_at,
+		          created_at, updated_at, deleted_at
 	`
 
 	ApproveTask = `
@@ -122,7 +121,7 @@ const (
 		WHERE task_id = $1 AND deleted_at IS NULL
 		RETURNING task_id, family_group_id, creator_id, assignee_id,
 		          task_name, description, status, points, due_at,
-		          period_id, created_at, updated_at, deleted_at
+		          created_at, updated_at, deleted_at
 	`
 
 	RejectTask = `
@@ -131,23 +130,11 @@ const (
 		WHERE task_id = $1 AND deleted_at IS NULL
 		RETURNING task_id, family_group_id, creator_id, assignee_id,
 		          task_name, description, status, points, due_at,
-		          period_id, created_at, updated_at, deleted_at
+		          created_at, updated_at, deleted_at
 	`
 
 	InsertPointsTransaction = `
 		INSERT INTO points_transactions (family_group_id, user_id, task_id, amount, type)
-		VALUES ($1, $2, $3, $4, $5)
-	`
-
-	EnsureBank = `
-		INSERT INTO banks (family_group_id, balance)
-		VALUES ($1, 0)
-		ON CONFLICT (family_group_id) DO NOTHING
-	`
-
-	AddBankBalance = `
-		UPDATE banks
-		SET balance = balance + $2
-		WHERE family_group_id = $1
+		VALUES ($1, $2, $3, $4, 'accrual')
 	`
 )

@@ -9,9 +9,10 @@ import (
 )
 
 type Subroutes struct {
-	Bank    http.HandlerFunc
-	Rating  http.HandlerFunc
-	History http.HandlerFunc
+	Rating        http.HandlerFunc
+	History       http.HandlerFunc
+	SettingsGet   http.HandlerFunc
+	SettingsPatch http.HandlerFunc
 }
 
 // MapFamilyRoutes регистрирует маршруты фичи family и её middleware.
@@ -27,6 +28,9 @@ func MapFamilyRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http
 	familyMux.HandleFunc("PATCH /{familyGroupId}/members/{userId}/role", handler.UpdateMemberRole)
 	familyMux.HandleFunc("PATCH /{familyGroupId}/members/{userId}/role-name", handler.UpdateMemberRoleName)
 	familyMux.HandleFunc("DELETE /{familyGroupId}/members/me", handler.LeaveFamily)
+	if subroutes.SettingsPatch != nil {
+		familyMux.HandleFunc("PATCH /{familyGroupId}/settings", subroutes.SettingsPatch)
+	}
 
 	mux.Handle("/api/families", requireAuth(methodHandler(http.MethodPost, http.HandlerFunc(handler.CreateFamily))))
 	mux.Handle("/api/families/", requireAuth(http.StripPrefix("/api/families", familyMux)))
@@ -50,15 +54,15 @@ func (h *Handler) routeGet(w http.ResponseWriter, r *http.Request, joinPreview h
 	case len(segments) == 2 && segments[1] == "members":
 		r.SetPathValue("familyGroupId", segments[0])
 		h.ListMembers(w, r)
-	case len(segments) == 2 && segments[1] == "bank" && subroutes.Bank != nil:
-		r.SetPathValue("familyGroupId", segments[0])
-		subroutes.Bank(w, r)
 	case len(segments) == 2 && segments[1] == "rating" && subroutes.Rating != nil:
 		r.SetPathValue("familyGroupId", segments[0])
 		subroutes.Rating(w, r)
 	case len(segments) == 2 && segments[1] == "history" && subroutes.History != nil:
 		r.SetPathValue("familyGroupId", segments[0])
 		subroutes.History(w, r)
+	case len(segments) == 2 && segments[1] == "settings" && subroutes.SettingsGet != nil:
+		r.SetPathValue("familyGroupId", segments[0])
+		subroutes.SettingsGet(w, r)
 	default:
 		h.writeError(w, r, http.StatusNotFound, "NOT_FOUND", "Маршрут не найден")
 	}
