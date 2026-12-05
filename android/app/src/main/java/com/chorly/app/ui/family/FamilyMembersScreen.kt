@@ -1,6 +1,8 @@
 
 package com.chorly.app.ui.family
 
+import com.chorly.app.navigation.AppRoutes
+import com.chorly.app.ui.components.ChorlyBottomBar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -175,8 +177,9 @@ fun FamilyMembersScreen(
             )
         }
 
-        FamilyBottomBar(
-            onHomeClick = onHomeClick,
+        ChorlyBottomBar(
+            selectedRoute = AppRoutes.FAMILY_MEMBERS,
+            onFamilyClick = onHomeClick,
             onTasksClick = onTasksClick,
             onPointsClick = onPointsClick,
             onWishesClick = onWishesClick
