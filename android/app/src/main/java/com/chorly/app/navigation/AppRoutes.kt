@@ -19,6 +19,11 @@ object AppRoutes {
     const val POINTS = "points"
     const val WISHES = "wishes"
 
+    // Экраны желаний
+    const val ADD_WISH = "add_wish"
+    const val WISH_APPROVAL = "wish_approval"
+    const val MY_GOAL = "my_goal"
+
     // Профили участников
     const val PROFILE = "profile/{userId}"
 

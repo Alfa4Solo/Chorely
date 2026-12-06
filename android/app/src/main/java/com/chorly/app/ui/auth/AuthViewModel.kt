@@ -96,29 +96,42 @@ class AuthViewModel @Inject constructor(
     }
 
     // Сохранение имени пользователя на сервере
+
+    // Сохранение имени пользователя на сервере
     fun saveName(name: String) {
         val normalizedName = name.trim()
 
         if (normalizedName.isBlank() || _uiState.value.isLoading) return
 
         viewModelScope.launch {
-            _uiState.value = AuthUiState(isLoading = true)
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                isNameSaved = false,
+                error = null
+            )
 
             try {
-                authApi.updateName(normalizedName)
+                val updatedProfile = authApi.updateName(normalizedName)
 
-                _uiState.value = AuthUiState(
-                    isNameSaved = true
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isNameSaved = true,
+                    error = null,
+                    sessionChecked = true,
+                    profile = updatedProfile
                 )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = AuthUiState(
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isNameSaved = false,
                     error = exception.message ?: "Не удалось сохранить имя"
                 )
             }
         }
     }
+
 
     fun resetState() {
         _uiState.value = AuthUiState()
