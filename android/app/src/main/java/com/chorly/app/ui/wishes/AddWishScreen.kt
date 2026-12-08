@@ -25,7 +25,9 @@ private val AddWishMuted = Color(0xFF817493)
 fun AddWishScreen(
     onBackClick: () -> Unit,
     onSaveWish: (title: String, description: String, price: Int) -> Unit,
-    initialWish: WishUi? = null
+    initialWish: WishUi? = null,
+    isSaving: Boolean = false,
+    errorMessage: String? = null
 ) {
     var title by remember(initialWish?.id) {
         mutableStateOf(initialWish?.title ?: "")
@@ -147,6 +149,15 @@ fun AddWishScreen(
             lineHeight = 19.sp
         )
 
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage,
+                color = Color(0xFFB3261E),
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
 
         Button(
@@ -159,7 +170,7 @@ fun AddWishScreen(
                     )
                 }
             },
-            enabled = canSave,
+            enabled = canSave && !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
@@ -169,8 +180,16 @@ fun AddWishScreen(
                 disabledContainerColor = Color(0xFFD8CDE8)
             )
         ) {
+            if (isSaving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            }
             Text(
-                text = if (initialWish == null) "Отправить на проверку" else "Сохранить изменения",
+                text = if (isSaving) "Сохраняем..." else if (initialWish == null) "Отправить на проверку" else "Сохранить изменения",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )

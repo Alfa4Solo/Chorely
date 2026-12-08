@@ -36,12 +36,18 @@ data class WishUi(
 fun WishesScreen(
     wishes: List<WishUi> = emptyList(),
     starBalance: Int = 0,
+    isParent: Boolean = false,
     onAddWish: () -> Unit = {},
     onWishClick: (Long) -> Unit = {},
     onEditWish: (WishUi) -> Unit = {},
     onOpenGoal: () -> Unit = {},
-    onOpenApproval: () -> Unit = {}
+    onOpenApproval: () -> Unit = {},
+    errorMessage: String? = null
 ) {
+    val visibleWishes = wishes.filterNot { wish ->
+        wish.status.trim().equals("rejected", ignoreCase = true) ||
+                wish.status.trim().equals("отклонено", ignoreCase = true)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -67,6 +73,15 @@ fun WishesScreen(
         )
 
         Spacer(modifier = Modifier.height(22.dp))
+
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage,
+                color = Color(0xFFB3261E),
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -124,16 +139,18 @@ fun WishesScreen(
             }
         }
 
-        OutlinedButton(
-            onClick = onOpenApproval,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(15.dp)
-        ) {
-            Text(
-                text = "Проверка желаний (для родителей)",
-                color = WishPurple,
-                modifier = Modifier.padding(vertical = 5.dp)
-            )
+        if (isParent) {
+            OutlinedButton(
+                onClick = onOpenApproval,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(15.dp)
+            ) {
+                Text(
+                    text = "Проверка желаний (для родителей)",
+                    color = WishPurple,
+                    modifier = Modifier.padding(vertical = 5.dp)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(26.dp))
@@ -222,70 +239,131 @@ fun WishesScreen(
                 }
             }
         } else {
-            wishes.forEach { wish ->
-                Card(
-                    onClick = { onWishClick(wish.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
+
+            visibleWishes.chunked(2).forEach { rowWishes ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(
-                            text = wish.title,
-                            color = WishDark,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        if (wish.description.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Text(
-                                text = wish.description,
-                                color = WishMuted,
-                                fontSize = 13.sp
+                    rowWishes.forEach { wish ->
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(bottom = 12.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White
                             )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = wish.price.toString(), color = WishPurple, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(4.dp))
-                                StarIcon(17.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 155.dp)
+                                    .padding(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .background(
+                                                Color(0xFFF0E9FF),
+                                                RoundedCornerShape(12.dp)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = when {
+                                                wish.title.contains("игр", true) -> "🎮"
+                                                wish.title.contains("науш", true) -> "🎧"
+                                                wish.title.contains("книг", true) -> "📚"
+                                                wish.title.contains("игруш", true) -> "🧸"
+                                                wish.title.contains("велосип", true) -> "🚲"
+                                                else -> "🎁"
+                                            },
+                                            fontSize = 23.sp
+                                        )
+                                    }
+
+                                    Spacer(Modifier.weight(1f))
+
+                                    val isApproved = wish.status.trim().equals("approved", ignoreCase = true) ||
+                                            wish.status.trim().equals("одобрено", ignoreCase = true)
+
+                                    if (!isApproved) {                                        IconButton(
+                                            onClick = { onEditWish(wish) },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Text(
+                                                text = "✎",
+                                                color = WishPurple,
+                                                fontSize = 23.sp
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                Text(
+                                    text = wish.title,
+                                    color = WishDark,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                if (wish.description.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = wish.description,
+                                        color = WishMuted,
+                                        fontSize = 12.sp,
+                                        maxLines = 3
+                                    )
+                                }
+
+                                Spacer(Modifier.weight(1f))
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = wish.price.toString(),
+                                        color = WishPurple,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    StarIcon(16.dp)
+                                }
+
+                                Spacer(Modifier.height(5.dp))
+
+                                Text(
+                                    text = when (wish.status.lowercase()) {
+                                        "pending" -> "На проверке"
+                                        "approved" -> "Одобрено"
+                                        "rejected" -> "Отклонено"
+                                        "purchased" -> "Получено"
+                                        "fulfilled" -> "Исполнено"
+                                        else -> wish.status
+                                    },
+                                    color = WishMuted,
+                                    fontSize = 11.sp
+                                )
                             }
-
-                            Spacer(modifier = Modifier.weight(1f))
-
-                            Text(
-                                text = wish.status,
-                                color = WishMuted,
-                                fontSize = 12.sp
-                            )
                         }
+                    }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedButton(
-                            onClick = { onEditWish(wish) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "✏️ Редактировать",
-                                color = WishPurple
-                            )
-                        }
+                    if (rowWishes.size == 1) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
+
         }
 
         if (wishes.isNotEmpty()) {

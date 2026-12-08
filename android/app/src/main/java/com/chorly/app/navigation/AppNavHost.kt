@@ -45,6 +45,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.chorly.app.R
 import com.chorly.app.data.family.FamilyResponse
+import com.chorly.app.data.wishes.WishViewModel
+import com.chorly.app.data.wishes.WishResponse
 import com.chorly.app.ui.PrivacyPolicyScreen
 import com.chorly.app.ui.SettingsScreen
 import com.chorly.app.ui.SettingsViewModel
@@ -83,6 +85,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import com.chorly.app.ui.wishes.WishApprovalScreen
 import com.chorly.app.ui.wishes.WishApprovalUi
 import com.chorly.app.ui.wishes.MyGoalScreen
+import com.chorly.app.ui.wishes.ChooseGoalScreen
 import com.chorly.app.ui.wishes.WishUi
 
 @Composable
@@ -91,6 +94,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val wishesViewModel: WishViewModel = hiltViewModel()
+    val wishesState by wishesViewModel.uiState.collectAsState()
 
     var enteredEmail by rememberSaveable {
         mutableStateOf("")
@@ -111,18 +116,9 @@ fun AppNavHost(authCompleted: Boolean = false) {
     var createdRatings by remember {
         mutableStateOf<List<FamilyRatingUi>>(emptyList())
     }
-    // Черновики желаний разделены по userId: у каждого участника свой список.
-    var wishesByUserId by remember {
-        mutableStateOf<Map<Long, List<WishUi>>>(emptyMap())
-    }
-    var wishOwnerId by rememberSaveable { mutableStateOf(0L) }
-    var goalsByUserId by remember {
-        mutableStateOf<Map<Long, WishUi>>(emptyMap())
-    }
     var wishToEdit by remember {
         mutableStateOf<WishUi?>(null)
     }
-
     var showExistingFamilyDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -682,7 +678,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 }
             )
         }
-// Профиль участника семьи
+
+        // Профиль участника семьи
         composable(
             route = AppRoutes.PROFILE,
             arguments = listOf(
@@ -697,9 +694,48 @@ fun AppNavHost(authCompleted: Boolean = false) {
             val authViewModel: AuthViewModel = hiltViewModel()
             val authState by authViewModel.uiState.collectAsState()
 
+            val familyViewModel: FamilyViewModel = hiltViewModel()
+            val familyState by familyViewModel.uiState.collectAsState()
+
             LaunchedEffect(Unit) {
                 authViewModel.restoreSession()
+                familyViewModel.loadCurrentFamily()
             }
+
+            // Обновляем локальный список участников после загрузки семьи
+            // или успешного изменения роли.
+            LaunchedEffect(familyState.family, familyState.members) {
+                val family = familyState.family
+
+                if (family != null) {
+                    createdFamily = family
+                    currentFamilyName = family.name
+
+                    createdMembers = familyState.members.map { member ->
+                        FamilyMemberUi(
+                            userId = member.userId,
+                            email = member.email,
+                            name = member.name,
+                            role = member.role,
+                            roleDisplayName = member.roleDisplayName
+                                ?: member.role,
+                            isOwner = member.isOwner,
+                            familyJoinedAt = member.familyJoinedAt
+                        )
+                    }
+
+                    createdRatings = familyState.ratings.map { rating ->
+                        FamilyRatingUi(
+                            userId = rating.userId,
+                            name = rating.name,
+                            roleDisplayName = rating.roleDisplayName ?: "",
+                            points = rating.points,
+                            rank = rating.rank
+                        )
+                    }
+                }
+            }
+
             LaunchedEffect(authState.profile) {
                 val updatedProfile = authState.profile
 
@@ -718,6 +754,16 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 it.userId == userId
             }
 
+            val currentProfile = authState.profile
+
+            val currentMember = createdMembers.firstOrNull {
+                it.userId == currentProfile?.userId
+            }
+
+            val canManageRoles =
+                currentProfile?.role.equals("PARENT", ignoreCase = true) ||
+                        currentMember?.isOwner == true
+
             when {
                 !authState.sessionChecked -> {
                     Box(
@@ -730,7 +776,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     }
                 }
 
-                authState.profile == null -> {
+                currentProfile == null -> {
                     Text("Не удалось загрузить профиль пользователя.")
                 }
 
@@ -757,7 +803,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 else -> {
                     ProfileScreen(
                         member = member,
-                        currentUserId = authState.profile!!.userId,
+                        currentUserId = currentProfile.userId,
                         onBackClick = {
                             navController.popBackStack()
                         },
@@ -766,11 +812,23 @@ fun AppNavHost(authCompleted: Boolean = false) {
                         },
                         isSavingName = authState.isLoading,
                         nameSaveError = authState.error,
-                        nameSaved = authState.isNameSaved
+                        nameSaved = authState.isNameSaved,
+
+                        // Управление ролями
+                        canManageRoles = canManageRoles,
+                        onChangeRole = { newRole ->
+                            familyViewModel.updateMemberRole(
+                                userId = member.userId,
+                                role = newRole
+                            )
+                        },
+                        isChangingRole = familyState.isLoading,
+                        roleChangeError = familyState.error
                     )
                 }
             }
         }
+
         // Задачи Kanban
         composable(AppRoutes.TASKS) {
             val authViewModel: AuthViewModel = hiltViewModel()
@@ -897,16 +955,17 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
         }
 
-        // Личный список желаний текущего участника
+        // Желания загружаются с backend для текущего пользователя и его семьи.
         composable(AppRoutes.WISHES) {
-            val authViewModel: AuthViewModel = hiltViewModel()
-            val authState by authViewModel.uiState.collectAsState()
-            LaunchedEffect(Unit) { authViewModel.restoreSession() }
-            val currentUserId = authState.profile?.userId ?: 0L
-            val personalWishes = wishesByUserId[currentUserId].orEmpty()
+            LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
+
+            val currentUserId = wishesState.userId ?: 0L
+            val personalWishes = wishesState.wishes
+                .filter { it.createdBy == currentUserId }
+                .map { it.toWishUi() }
             val personalBalance = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0
 
-            if (!authState.sessionChecked || currentUserId == 0L) {
+            if (wishesState.isLoading && wishesState.userId == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Color(0xFF7044B5))
                 }
@@ -916,24 +975,25 @@ fun AppNavHost(authCompleted: Boolean = false) {
                         WishesScreen(
                             wishes = personalWishes,
                             starBalance = personalBalance,
+                            isParent = wishesState.isParent,
                             onAddWish = {
-                                wishOwnerId = currentUserId
                                 wishToEdit = null
                                 navController.navigate(AppRoutes.ADD_WISH)
                             },
                             onEditWish = { wish ->
-                                wishOwnerId = currentUserId
                                 wishToEdit = wish
                                 navController.navigate(AppRoutes.ADD_WISH)
                             },
                             onWishClick = { wishId ->
-                                personalWishes.firstOrNull { it.id == wishId }?.let { wish ->
-                                    goalsByUserId = goalsByUserId + (currentUserId to wish)
+                                if (wishesState.wishes.any { it.wishId == wishId && it.createdBy == currentUserId }) {
                                     navController.navigate(AppRoutes.MY_GOAL)
                                 }
                             },
                             onOpenGoal = { navController.navigate(AppRoutes.MY_GOAL) },
-                            onOpenApproval = { navController.navigate(AppRoutes.WISH_APPROVAL) }
+                            onOpenApproval = {
+                                if (wishesState.isParent) navController.navigate(AppRoutes.WISH_APPROVAL)
+                            },
+                            errorMessage = wishesState.error
                         )
                     }
                     ChorlyBottomBar(
@@ -947,87 +1007,106 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
         }
 
-        // Добавление желания в личный список текущего пользователя
+        // Отправка желания на сервер. Возврат назад происходит только после успешного сохранения.
         composable(AppRoutes.ADD_WISH) {
+            LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
             AddWishScreen(
                 initialWish = wishToEdit,
+                isSaving = wishesState.isLoading,
+                errorMessage = wishesState.error,
                 onBackClick = {
                     wishToEdit = null
                     navController.popBackStack()
                 },
                 onSaveWish = { title, description, price ->
-                    val ownerId = wishOwnerId
-                    val ownerWishes = wishesByUserId[ownerId].orEmpty()
-                    val editingWish = wishToEdit
-                    val updated = if (editingWish != null) {
-                        ownerWishes.map { wish ->
-                            if (wish.id == editingWish.id) wish.copy(
-                                title = title,
-                                description = description,
-                                price = price
-                            ) else wish
+                    if (wishToEdit == null) {
+                        wishesViewModel.createWish(title, description, price) {
+                            navController.popBackStack()
                         }
                     } else {
-                        ownerWishes + WishUi(
-                            id = System.currentTimeMillis(),
-                            title = title,
-                            description = description,
-                            price = price,
-                            status = "На проверке"
-                        )
+                        // Backend API пока не содержит endpoint редактирования.
+                        // Не выдаём локальное изменение за сохранённое на сервере.
                     }
-                    wishesByUserId = wishesByUserId + (ownerId to updated)
-                    wishToEdit = null
-                    navController.popBackStack()
                 }
             )
         }
 
-        // Одобрение пока работает с локальными желаниями; серверного wishes API в backend нет.
+        // Родитель получает pending-желания семьи непосредственно с backend.
         composable(AppRoutes.WISH_APPROVAL) {
-            val pendingWishes = wishesByUserId.flatMap { (ownerId, ownerWishes) ->
-                ownerWishes.filter { it.status == "На проверке" }.map { wish ->
+            LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
+            val childUserIds = createdMembers
+                .filter { member ->
+                    member.role.equals("CHILD", ignoreCase = true) ||
+                            member.roleDisplayName.equals("Ребёнок", ignoreCase = true)
+                }
+                .map { it.userId }
+                .toSet()
+
+            val pendingWishes = wishesState.wishes
+                .filter { wish ->
+                    wish.status.equals("pending", ignoreCase = true) &&
+                            wish.createdBy in childUserIds
+                }
+                .map { wish ->
                     WishApprovalUi(
-                        id = wish.id,
+                        id = wish.wishId,
                         title = wish.title,
-                        description = wish.description,
+                        description = wish.description.orEmpty(),
                         price = wish.price,
-                        authorName = createdMembers.firstOrNull { it.userId == ownerId }?.name ?: "Участник семьи"
+                        authorName = createdMembers
+                            .firstOrNull { it.userId == wish.createdBy }
+                            ?.name ?: "Участник семьи"
                     )
                 }
+
+            if (!wishesState.isParent) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            } else {
+                WishApprovalScreen(
+                    wishes = pendingWishes,
+                    isLoading = wishesState.isLoading,
+                    errorMessage = wishesState.error,
+                    onApprove = { wishesViewModel.approveWish(it) },
+                    onReject = { wishesViewModel.rejectWish(it) },
+                    onBackClick = { navController.popBackStack() }
+                )
             }
-            WishApprovalScreen(
-                wishes = pendingWishes,
-                isLoading = false,
-                onApprove = { wishId ->
-                    wishesByUserId = wishesByUserId.mapValues { (_, list) ->
-                        list.map { if (it.id == wishId) it.copy(status = "Одобрено") else it }
-                    }
-                },
-                onReject = { wishId ->
-                    wishesByUserId = wishesByUserId.mapValues { (_, list) ->
-                        list.map { if (it.id == wishId) it.copy(status = "Отклонено") else it }
-                    }
-                },
-                onBackClick = { navController.popBackStack() }
-            )
         }
 
-        // Личная цель выбранного желания и личный баланс звёздочек
+        // Личная цель хранится отдельно для каждого пользователя на устройстве.
         composable(AppRoutes.MY_GOAL) {
-            val authViewModel: AuthViewModel = hiltViewModel()
-            val authState by authViewModel.uiState.collectAsState()
-            LaunchedEffect(Unit) { authViewModel.restoreSession() }
-            val currentUserId = authState.profile?.userId ?: 0L
-            val goal = goalsByUserId[currentUserId]
-            val personalBalance = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0
+            val goal = wishesState.selectedGoal
+            val currentUserId = wishesState.userId
+            LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
             MyGoalScreen(
                 goalTitle = goal?.title,
                 goalDescription = goal?.description.orEmpty(),
                 requiredStars = goal?.price ?: 0,
-                currentStars = personalBalance,
-                onChooseWish = { navController.navigate(AppRoutes.WISHES) },
-                onRequestReward = { /* Подключим запрос награды после появления wishes API на backend. */ },
+                currentStars = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0,
+                onChooseWish = { navController.navigate("choose_goal") },
+                onRequestReward = { /* Покупка желания подключается отдельным endpoint. */ },
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        // Выбор только одобренных желаний текущего ребёнка.
+        composable("choose_goal") {
+            LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
+            val currentUserId = wishesState.userId
+            val approvedWishes = wishesState.wishes
+                .filter {
+                    it.createdBy == currentUserId &&
+                            it.status.equals("approved", ignoreCase = true)
+                }
+                .map { it.toWishUi() }
+
+            ChooseGoalScreen(
+                wishes = approvedWishes,
+                onSelectWish = { wish ->
+                    wishesViewModel.selectGoal(wish.id) {
+                        navController.popBackStack()
+                    }
+                },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -1043,9 +1122,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     createdFamily = null
                     createdMembers = emptyList()
                     createdRatings = emptyList()
-                    wishesByUserId = emptyMap()
-                    goalsByUserId = emptyMap()
-                    wishOwnerId = 0L
                     wishToEdit = null
                     currentFamilyName = "Наша семья"
 
@@ -1069,3 +1145,19 @@ fun AppNavHost(authCompleted: Boolean = false) {
         }
     }
 }
+
+
+private fun WishResponse.toWishUi(): WishUi = WishUi(
+    id = wishId,
+    title = title,
+    description = description.orEmpty(),
+    price = price,
+    status = when (status.lowercase()) {
+        "pending" -> "На проверке"
+        "approved" -> "Одобрено"
+        "rejected" -> "Отклонено"
+        "purchased" -> "Куплено"
+        "fulfilled" -> "Исполнено"
+        else -> status
+    }
+)

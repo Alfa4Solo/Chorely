@@ -200,7 +200,39 @@ class FamilyViewModel @Inject constructor(
             ratings = ratings
         )
     }
+    fun updateMemberRole(userId: Long, role: String) {
+        val currentState = _uiState.value
+        val family = currentState.family ?: return
+        val normalizedRole = role.trim().lowercase()
 
+        if (normalizedRole !in listOf("parent", "child")) return
+        if (currentState.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                isLoading = true,
+                error = null
+            )
+
+            try {
+                familyApi.updateMemberRole(
+                    familyGroupId = family.familyGroupId,
+                    userId = userId,
+                    role = normalizedRole
+                )
+
+                loadFamilyData(family)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = exception.message
+                        ?: "Не удалось изменить роль участника"
+                )
+            }
+        }
+    }
     fun clearState() {
         _uiState.value = FamilyUiState()
     }

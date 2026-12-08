@@ -60,7 +60,11 @@ fun ProfileScreen(
     onSaveName: (String) -> Unit,
     isSavingName: Boolean = false,
     nameSaveError: String? = null,
-    nameSaved: Boolean = false
+    nameSaved: Boolean = false,
+    canManageRoles: Boolean = false,
+    onChangeRole: (String) -> Unit = {},
+    isChangingRole: Boolean = false,
+    roleChangeError: String? = null
 ) {
     val context = LocalContext.current
     val isOwnProfile = member.userId == currentUserId
@@ -81,6 +85,9 @@ fun ProfileScreen(
     }
 
     var showAvatarPicker by remember { mutableStateOf(false) }
+    var showRoleDialog by remember(member.userId) { mutableStateOf(false) }
+    var wasChangingRole by remember(member.userId) { mutableStateOf(false) }
+
     var isEditingName by remember(member.userId) {
         mutableStateOf(false)
     }
@@ -92,6 +99,16 @@ fun ProfileScreen(
         if (nameSaved) {
             isEditingName = false
             editedName = member.name
+        }
+    }
+
+    // Закрываем окно только после успешного ответа сервера.
+    LaunchedEffect(isChangingRole, roleChangeError) {
+        if (isChangingRole) {
+            wasChangingRole = true
+        } else if (wasChangingRole && roleChangeError == null) {
+            showRoleDialog = false
+            wasChangingRole = false
         }
     }
 
@@ -414,6 +431,29 @@ fun ProfileScreen(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium
                 )
+
+                if (canManageRoles) {
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Button(
+                        onClick = {
+                            showRoleDialog = true
+                        },
+                        enabled = !isChangingRole,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Изменить роль")
+                    }
+
+                    if (roleChangeError != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = roleChangeError,
+                            color = Color(0xFFB3261E),
+                            fontSize = 13.sp
+                        )
+                    }
+                }
             }
         }
 
@@ -428,6 +468,76 @@ fun ProfileScreen(
                 textAlign = TextAlign.Center
             )
         }
+    }
+
+    // Окно изменения роли участника
+    if (showRoleDialog && canManageRoles) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isChangingRole) {
+                    showRoleDialog = false
+                }
+            },
+            title = {
+                Text(
+                    text = "Изменить роль",
+                    color = ProfileDark,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "Выберите роль для участника «${member.name}».",
+                        color = ProfileDark
+                    )
+
+                    if (isChangingRole) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Сохраняем изменения...",
+                            color = ProfileMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    if (roleChangeError != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = roleChangeError,
+                            color = Color(0xFFB3261E),
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onChangeRole("parent") },
+                    enabled = !isChangingRole
+                ) {
+                    Text("Родитель", color = ProfilePurple)
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = { onChangeRole("child") },
+                        enabled = !isChangingRole
+                    ) {
+                        Text("Ребёнок", color = ProfilePurple)
+                    }
+
+                    TextButton(
+                        onClick = { showRoleDialog = false },
+                        enabled = !isChangingRole
+                    ) {
+                        Text("Отмена", color = ProfileMuted)
+                    }
+                }
+            },
+            containerColor = Color.White
+        )
     }
 
     // Окно выбора аватара

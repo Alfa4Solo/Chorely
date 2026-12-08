@@ -24,7 +24,6 @@ data class TaskResponse(
     val status: String,
     val points: Int,
     val dueAt: String? = null,
-    val periodId: Long,
     val createdAt: String,
     val updatedAt: String
 )
