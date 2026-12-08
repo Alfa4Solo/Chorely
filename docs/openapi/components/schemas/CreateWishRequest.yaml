@@ -1,0 +1,18 @@
+type: object
+required: [familyGroupId, title, price]
+properties:
+  familyGroupId:
+    type: integer
+    format: int64
+  title:
+    type: string
+    minLength: 1
+    maxLength: 200
+  description:
+    type: string
+    nullable: true
+    maxLength: 1000
+  price:
+    type: integer
+    minimum: 1
+    maximum: 100000
