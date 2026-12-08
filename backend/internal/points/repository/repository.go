@@ -18,21 +18,6 @@ func NewPointsRepository(db *sql.DB) *PointsRepository {
 	return &PointsRepository{db: db}
 }
 
-func (r *PointsRepository) GetBank(ctx context.Context, requesterID, familyGroupID int64) (*models.Bank, error) {
-	if _, err := getMemberRole(ctx, r.db, requesterID, familyGroupID); err != nil {
-		return nil, err
-	}
-
-	bank := &models.Bank{FamilyGroupID: familyGroupID}
-	if err := r.db.QueryRowContext(ctx, GetBankBalance, familyGroupID).Scan(&bank.Balance); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return bank, nil
-		}
-		return nil, fmt.Errorf("load family bank: %w", err)
-	}
-	return bank, nil
-}
-
 func (r *PointsRepository) GetRating(ctx context.Context, requesterID, familyGroupID int64) ([]models.RatingEntry, error) {
 	if _, err := getMemberRole(ctx, r.db, requesterID, familyGroupID); err != nil {
 		return nil, err

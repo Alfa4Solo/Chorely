@@ -1,0 +1,8 @@
+type: object
+required: [familyGroupId, requireApproval]
+properties:
+  familyGroupId:
+    type: integer
+    format: int64
+  requireApproval:
+    type: boolean

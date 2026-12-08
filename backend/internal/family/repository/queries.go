@@ -135,18 +135,13 @@ const (
 		WHERE family_group_id = $1
 	`
 
+	DeleteWishPurchasesByFamily = `
+		DELETE FROM wish_purchases
+		WHERE family_group_id = $1
+	`
+
 	DeleteWishesByFamily = `
 		DELETE FROM wishes
-		WHERE family_group_id = $1
-	`
-
-	DeletePeriodsByFamily = `
-		DELETE FROM periods
-		WHERE family_group_id = $1
-	`
-
-	DeleteBanksByFamily = `
-		DELETE FROM banks
 		WHERE family_group_id = $1
 	`
 

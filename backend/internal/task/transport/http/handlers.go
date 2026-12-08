@@ -234,7 +234,6 @@ type taskResponse struct {
 	Status        string    `json:"status"`
 	Points        int       `json:"points"`
 	DueAt         *string   `json:"dueAt"`
-	PeriodID      int64     `json:"periodId"`
 	CreatedAt     time.Time `json:"createdAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 }
@@ -255,7 +254,6 @@ func taskResponseFromModel(item *models.Task) taskResponse {
 		Status:        item.Status,
 		Points:        item.Points,
 		DueAt:         dueAt,
-		PeriodID:      item.PeriodID,
 		CreatedAt:     item.CreatedAt,
 		UpdatedAt:     item.UpdatedAt,
 	}

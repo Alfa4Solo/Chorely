@@ -334,9 +334,8 @@ func dissolveFamily(ctx context.Context, tx *sql.Tx, familyGroupID int64) error 
 		{name: "clear family members", query: ClearFamilyMembers},
 		{name: "delete family points transactions", query: DeletePointsTransactionsByFamily},
 		{name: "delete family tasks", query: DeleteTasksByFamily},
+		{name: "delete family wish purchases", query: DeleteWishPurchasesByFamily},
 		{name: "delete family wishes", query: DeleteWishesByFamily},
-		{name: "delete family periods", query: DeletePeriodsByFamily},
-		{name: "delete family bank", query: DeleteBanksByFamily},
 		{name: "delete family settings", query: DeleteSettingsByFamily},
 		{name: "delete family", query: DeleteFamily},
 	}

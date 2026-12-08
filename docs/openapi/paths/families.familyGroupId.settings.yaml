@@ -1,0 +1,60 @@
+get:
+  operationId: getFamilySettings
+  summary: Получить настройки семьи
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "200":
+      description: Настройки семьи
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/FamilySettingsResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+
+patch:
+  operationId: updateFamilySettings
+  summary: Изменить настройки семьи
+  description: Изменять настройки может parent.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/UpdateFamilySettingsRequest.yaml"
+  responses:
+    "200":
+      description: Обновлённые настройки
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/FamilySettingsResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"

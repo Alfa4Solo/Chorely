@@ -26,22 +26,6 @@ func NewHandler(service *service.Service, logger *slog.Logger) *Handler {
 	return &Handler{service: service, logger: logger}
 }
 
-func (h *Handler) GetBank(w http.ResponseWriter, r *http.Request) {
-	familyGroupID, userID, ok := h.familyRequest(w, r)
-	if !ok {
-		return
-	}
-
-	bank, err := h.service.GetBank(r.Context(), userID, familyGroupID)
-	if h.writeServiceError(w, r, err, "load family bank failed") {
-		return
-	}
-	h.writeJSON(w, r, bankResponse{
-		FamilyGroupID: bank.FamilyGroupID,
-		Balance:       bank.Balance,
-	})
-}
-
 func (h *Handler) GetRating(w http.ResponseWriter, r *http.Request) {
 	familyGroupID, userID, ok := h.familyRequest(w, r)
 	if !ok {
@@ -76,11 +60,6 @@ func (h *Handler) GetHistory(w http.ResponseWriter, r *http.Request) {
 		response = append(response, historyEntryFromModel(entry))
 	}
 	h.writeJSON(w, r, response)
-}
-
-type bankResponse struct {
-	FamilyGroupID int64 `json:"familyGroupId"`
-	Balance       int   `json:"balance"`
 }
 
 type ratingEntryResponse struct {

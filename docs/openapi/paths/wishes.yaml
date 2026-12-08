@@ -1,0 +1,56 @@
+get:
+  operationId: listWishes
+  summary: Получить желания семьи
+  description: parent видит все желания семьи; child видит только свои.
+  tags: [Wishes]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: family_id
+      in: query
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    "200":
+      description: Список желаний
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "../components/schemas/WishResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+
+post:
+  operationId: createWish
+  summary: Создать желание
+  description: Создать желание может child. Родитель подтверждает цену через approve.
+  tags: [Wishes]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: "../components/schemas/CreateWishRequest.yaml"
+  responses:
+    "201":
+      description: Желание создано
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/WishResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"

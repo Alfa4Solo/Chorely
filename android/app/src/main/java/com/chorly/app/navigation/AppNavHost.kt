@@ -897,7 +897,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
         }
 
-
         // Личный список желаний текущего участника
         composable(AppRoutes.WISHES) {
             val authViewModel: AuthViewModel = hiltViewModel()
@@ -1044,6 +1043,10 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     createdFamily = null
                     createdMembers = emptyList()
                     createdRatings = emptyList()
+                    wishesByUserId = emptyMap()
+                    goalsByUserId = emptyMap()
+                    wishOwnerId = 0L
+                    wishToEdit = null
                     currentFamilyName = "Наша семья"
 
                     navController.navigate(AppRoutes.EMAIL) {
@@ -1064,48 +1067,5 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun TemporaryTabScreen(
-    title: String,
-    subtitle: String,
-    selectedRoute: String,
-    onFamilyClick: () -> Unit,
-    onTasksClick: () -> Unit,
-    onPointsClick: () -> Unit,
-    onWishesClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = title,
-                color = Color(0xFF39205F),
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = subtitle,
-                modifier = Modifier.padding(16.dp),
-                color = Color(0xFF827493)
-            )
-        }
-
-        ChorlyBottomBar(
-            selectedRoute = selectedRoute,
-            onFamilyClick = onFamilyClick,
-            onTasksClick = onTasksClick,
-            onPointsClick = onPointsClick,
-            onWishesClick = onWishesClick
-        )
     }
 }

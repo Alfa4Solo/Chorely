@@ -25,9 +25,15 @@ import (
 	pointsService "chorly/m/internal/points/service"
 	pointsHTTP "chorly/m/internal/points/transport/http"
 	"chorly/m/internal/server"
+	settingsRepository "chorly/m/internal/settings/repository"
+	settingsService "chorly/m/internal/settings/service"
+	settingsHTTP "chorly/m/internal/settings/transport/http"
 	taskRepository "chorly/m/internal/task/repository"
 	taskService "chorly/m/internal/task/service"
 	taskHTTP "chorly/m/internal/task/transport/http"
+	wishRepository "chorly/m/internal/wish/repository"
+	wishService "chorly/m/internal/wish/service"
+	wishHTTP "chorly/m/internal/wish/transport/http"
 
 	_ "github.com/lib/pq"
 )
@@ -100,17 +106,35 @@ func Run(cfg *config.Config) (*App, error) {
 	}
 	pointsHandler := pointsHTTP.NewHandler(pointsSvc, logger)
 
+	settingsRepo := settingsRepository.NewSettingsRepository(db)
+	settingsSvc, err := settingsService.NewService(settingsRepo)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	settingsHandler := settingsHTTP.NewHandler(settingsSvc, logger)
+
+	wishRepo := wishRepository.NewWishRepository(db)
+	wishSvc, err := wishService.NewService(wishRepo)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	wishHandler := wishHTTP.NewHandler(wishSvc, logger)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	authHTTP.MapAuthRoutes(mux, authHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders)
 	familyHTTP.MapFamilyRoutes(mux, familyHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders, familyHTTP.Subroutes{
-		Bank:    pointsHandler.GetBank,
-		Rating:  pointsHandler.GetRating,
-		History: pointsHandler.GetHistory,
+		Rating:        pointsHandler.GetRating,
+		History:       pointsHandler.GetHistory,
+		SettingsGet:   settingsHandler.GetSettings,
+		SettingsPatch: settingsHandler.UpdateSettings,
 	})
 	taskHTTP.MapTaskRoutes(mux, taskHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)))
+	wishHTTP.MapWishRoutes(mux, wishHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)))
 
 	httpServer, err := server.New(cfg, logger, mux)
 	if err != nil {

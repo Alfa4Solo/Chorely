@@ -1,0 +1,37 @@
+type: object
+required: [wishId, familyGroupId, createdBy, title, price, status, createdAt]
+properties:
+  wishId:
+    type: integer
+    format: int64
+  familyGroupId:
+    type: integer
+    format: int64
+  createdBy:
+    type: integer
+    format: int64
+  title:
+    type: string
+  description:
+    type: string
+    nullable: true
+  price:
+    type: integer
+  status:
+    type: string
+    enum: [pending, approved, rejected, purchased, fulfilled]
+  approvedBy:
+    type: integer
+    format: int64
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time
+  purchasedAt:
+    type: string
+    format: date-time
+    nullable: true
+  fulfilledAt:
+    type: string
+    format: date-time
+    nullable: true

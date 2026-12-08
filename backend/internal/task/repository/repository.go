@@ -42,11 +42,6 @@ func (r *TaskRepository) CreateTask(ctx context.Context, creatorID int64, input 
 		}
 	}
 
-	periodID, err := ensureActivePeriod(ctx, tx, input.FamilyGroupID, now)
-	if err != nil {
-		return nil, err
-	}
-
 	created, err := scanTask(tx.QueryRowContext(ctx, CreateTask,
 		input.FamilyGroupID,
 		creatorID,
@@ -55,7 +50,6 @@ func (r *TaskRepository) CreateTask(ctx context.Context, creatorID int64, input 
 		input.Description,
 		input.Points,
 		input.DueAt,
-		periodID,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("create task: %w", err)
@@ -214,7 +208,48 @@ func (r *TaskRepository) DoTask(ctx context.Context, userID, taskID int64, now t
 }
 
 func (r *TaskRepository) CompleteTask(ctx context.Context, userID, taskID int64, now time.Time) (*models.Task, error) {
-	return r.transitionAssignedTask(ctx, userID, taskID, now, task.StatusInProgress, CompleteTask, "complete task")
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin complete task transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	current, err := lockTask(ctx, tx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := getMemberRole(ctx, tx, userID, current.FamilyGroupID); err != nil {
+		return nil, err
+	}
+	if current.AssigneeID == nil || *current.AssigneeID != userID {
+		return nil, task.ErrForbidden
+	}
+	if current.Status != task.StatusInProgress {
+		return nil, task.ErrInvalidTransition
+	}
+
+	var requireApproval bool
+	if err := tx.QueryRowContext(ctx, GetRequireApproval, current.FamilyGroupID).Scan(&requireApproval); err != nil {
+		return nil, fmt.Errorf("load require approval setting: %w", err)
+	}
+
+	query := CompleteTask
+	if !requireApproval {
+		query = CompleteTaskDirectly
+	}
+	updated, err := scanTask(tx.QueryRowContext(ctx, query, taskID, now))
+	if err != nil {
+		return nil, fmt.Errorf("complete task: %w", err)
+	}
+	if !requireApproval {
+		if err := accrueTaskPoints(ctx, tx, updated); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit complete task transaction: %w", err)
+	}
+	return updated, nil
 }
 
 func (r *TaskRepository) ApproveTask(ctx context.Context, requesterID, taskID int64, now time.Time) (*models.Task, error) {
@@ -296,24 +331,8 @@ func accrueTaskPoints(ctx context.Context, tx *sql.Tx, item *models.Task) error 
 		*item.AssigneeID,
 		item.ID,
 		item.Points,
-		"accrual",
 	); err != nil {
 		return fmt.Errorf("insert points accrual: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, EnsureBank, item.FamilyGroupID); err != nil {
-		return fmt.Errorf("ensure family bank: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, AddBankBalance, item.FamilyGroupID, item.Points); err != nil {
-		return fmt.Errorf("add bank balance: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, InsertPointsTransaction,
-		item.FamilyGroupID,
-		*item.AssigneeID,
-		item.ID,
-		item.Points,
-		"bank_deposit",
-	); err != nil {
-		return fmt.Errorf("insert bank deposit: %w", err)
 	}
 	return nil
 }
@@ -357,22 +376,6 @@ func getMemberRole(ctx context.Context, queryer interface {
 	return role, nil
 }
 
-func ensureActivePeriod(ctx context.Context, tx *sql.Tx, familyGroupID int64, now time.Time) (int64, error) {
-	periodDate := now.UTC().Format("2006-01-02")
-	var periodID int64
-	err := tx.QueryRowContext(ctx, FindActivePeriod, familyGroupID, periodDate).Scan(&periodID)
-	if err == nil {
-		return periodID, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("find active period: %w", err)
-	}
-	if err := tx.QueryRowContext(ctx, CreateActivePeriod, familyGroupID, periodDate).Scan(&periodID); err != nil {
-		return 0, fmt.Errorf("create active period: %w", err)
-	}
-	return periodID, nil
-}
-
 func childCanSee(item *models.Task, userID int64) bool {
 	if item.AssigneeID != nil && *item.AssigneeID == userID {
 		return true
@@ -407,7 +410,6 @@ func scanTask(row rowScanner) (*models.Task, error) {
 		&item.Status,
 		&item.Points,
 		&item.DueAt,
-		&item.PeriodID,
 		&item.CreatedAt,
 		&item.UpdatedAt,
 		&item.DeletedAt,

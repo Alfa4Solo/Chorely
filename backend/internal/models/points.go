@@ -2,11 +2,6 @@ package models
 
 import "time"
 
-type Bank struct {
-	FamilyGroupID int64
-	Balance       int
-}
-
 type RatingEntry struct {
 	UserID          int64
 	Name            string

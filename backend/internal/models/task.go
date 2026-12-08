@@ -12,7 +12,6 @@ type Task struct {
 	Status        string
 	Points        int
 	DueAt         *time.Time
-	PeriodID      int64
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	DeletedAt     *time.Time

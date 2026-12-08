@@ -1,5 +1,5 @@
 type: object
-required: [taskId, familyGroupId, creatorId, name, status, points, periodId, createdAt, updatedAt]
+required: [taskId, familyGroupId, creatorId, name, status, points, createdAt, updatedAt]
 properties:
   taskId:
     type: integer
@@ -28,9 +28,6 @@ properties:
     type: string
     format: date
     nullable: true
-  periodId:
-    type: integer
-    format: int64
   createdAt:
     type: string
     format: date-time
