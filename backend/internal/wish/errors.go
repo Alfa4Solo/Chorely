@@ -18,3 +18,10 @@ const (
 	StatusPurchased = "purchased"
 	StatusFulfilled = "fulfilled"
 )
+
+type UpdateInput struct {
+	Title             *string
+	Description       *string
+	UpdateDescription bool
+	Price             *int
+}

@@ -77,6 +77,8 @@ paths:
     $ref: "./paths/tasks.taskId.reject.yaml"
   /wishes:
     $ref: "./paths/wishes.yaml"
+  /wishes/{wishId}:
+    $ref: "./paths/wishes.wishId.yaml"
   /wishes/{wishId}/approve:
     $ref: "./paths/wishes.wishId.approve.yaml"
   /wishes/{wishId}/reject:
@@ -147,6 +149,8 @@ components:
       $ref: "./components/schemas/UpdateFamilySettingsRequest.yaml"
     CreateWishRequest:
       $ref: "./components/schemas/CreateWishRequest.yaml"
+    UpdateWishRequest:
+      $ref: "./components/schemas/UpdateWishRequest.yaml"
     WishResponse:
       $ref: "./components/schemas/WishResponse.yaml"
     RatingEntryResponse:

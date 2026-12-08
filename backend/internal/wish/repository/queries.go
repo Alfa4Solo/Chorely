@@ -55,6 +55,21 @@ const (
 		          price, status, approved_by, created_at, purchased_at, fulfilled_at
 	`
 
+	UpdateWish = `
+		UPDATE wishes
+		SET title = COALESCE($2, title),
+		    description = CASE WHEN $3 THEN $4 ELSE description END,
+		    price = COALESCE($5, price)
+		WHERE wish_id = $1
+		RETURNING wish_id, family_group_id, created_by, title, description,
+		          price, status, approved_by, created_at, purchased_at, fulfilled_at
+	`
+
+	DeleteWish = `
+		DELETE FROM wishes
+		WHERE wish_id = $1
+	`
+
 	LockUserForUpdate = `
 		SELECT user_id
 		FROM users
