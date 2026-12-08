@@ -5,6 +5,7 @@ import com.chorly.app.data.family.CreateFamilyRequest
 import com.chorly.app.data.family.FamilyJoinPreviewResponse
 import com.chorly.app.data.family.FamilyMemberResponse
 import com.chorly.app.data.family.FamilyRatingResponse
+import com.chorly.app.data.family.PointsHistoryResponse
 import com.chorly.app.data.family.FamilyResponse
 import com.chorly.app.data.family.JoinFamilyRequest
 import io.ktor.client.HttpClient
@@ -84,6 +85,12 @@ class FamilyApi @Inject constructor(
         familyGroupId: Long
     ): List<FamilyRatingResponse> {
         return client.get("families/$familyGroupId/rating").body()
+    }
+
+    suspend fun getPointsHistory(
+        familyGroupId: Long
+    ): List<PointsHistoryResponse> {
+        return client.get("families/$familyGroupId/history").body()
     }
 
     suspend fun previewJoin(

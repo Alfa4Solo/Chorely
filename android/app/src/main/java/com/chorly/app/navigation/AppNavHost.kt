@@ -66,6 +66,10 @@ import com.chorly.app.ui.health.HealthScreen
 import com.chorly.app.ui.splash.SplashScreen
 import com.chorly.app.ui.tasks.TaskViewModel
 import com.chorly.app.ui.tasks.TasksScreen
+import com.chorly.app.ui.tasks.TaskAssigneeUi
+import com.chorly.app.ui.points.PointsViewModel
+import com.chorly.app.ui.points.PointsScreen
+import com.chorly.app.ui.points.PointsHistoryScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -77,6 +81,7 @@ import com.chorly.app.ui.wishes.WishesScreen
 import com.chorly.app.ui.wishes.AddWishScreen
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.chorly.app.ui.wishes.WishApprovalScreen
+import com.chorly.app.ui.wishes.WishApprovalUi
 import com.chorly.app.ui.wishes.MyGoalScreen
 import com.chorly.app.ui.wishes.WishUi
 
@@ -106,8 +111,13 @@ fun AppNavHost(authCompleted: Boolean = false) {
     var createdRatings by remember {
         mutableStateOf<List<FamilyRatingUi>>(emptyList())
     }
-    var wishes by remember {
-        mutableStateOf<List<WishUi>>(emptyList())
+    // Черновики желаний разделены по userId: у каждого участника свой список.
+    var wishesByUserId by remember {
+        mutableStateOf<Map<Long, List<WishUi>>>(emptyMap())
+    }
+    var wishOwnerId by rememberSaveable { mutableStateOf(0L) }
+    var goalsByUserId by remember {
+        mutableStateOf<Map<Long, WishUi>>(emptyMap())
     }
     var wishToEdit by remember {
         mutableStateOf<WishUi?>(null)
@@ -821,6 +831,9 @@ fun AppNavHost(authCompleted: Boolean = false) {
                         ignoreCase = true
                     ),
                     viewModel = taskViewModel,
+                    members = createdMembers.map { member ->
+                        TaskAssigneeUi(userId = member.userId, name = member.name)
+                    },
                     onFamilyClick = {
                         navigateToTab(AppRoutes.FAMILY_MEMBERS)
                     },
@@ -834,76 +847,107 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
         }
 
-        // Временный экран очков
+        // Личные звёздочки участника и рейтинг семьи
         composable(AppRoutes.POINTS) {
-            TemporaryTabScreen(
-                title = "Наши очки",
-                subtitle = "Здесь появится семейный рейтинг!",
-                selectedRoute = AppRoutes.POINTS,
-                onFamilyClick = {
-                    navigateToTab(AppRoutes.FAMILY_MEMBERS)
-                },
-                onTasksClick = {
-                    navigateToTab(AppRoutes.TASKS)
-                },
-                onPointsClick = {
-                    navigateToTab(AppRoutes.POINTS)
-                },
-                onWishesClick = {
-                    navigateToTab(AppRoutes.WISHES)
+            val authViewModel: AuthViewModel = hiltViewModel()
+            val authState by authViewModel.uiState.collectAsState()
+            val pointsViewModel: PointsViewModel = hiltViewModel()
+
+            LaunchedEffect(Unit) { authViewModel.restoreSession() }
+            val profile = authState.profile
+            val familyGroupId = createdFamily?.familyGroupId ?: profile?.familyGroupId
+
+            if (!authState.sessionChecked || profile == null || familyGroupId == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFF7044B5))
                 }
-            )
+            } else {
+                PointsScreen(
+                    familyGroupId = familyGroupId,
+                    currentUserId = profile.userId,
+                    viewModel = pointsViewModel,
+                    onOpenHistory = { navController.navigate(AppRoutes.POINTS_HISTORY) },
+                    onFamilyClick = { navigateToTab(AppRoutes.FAMILY_MEMBERS) },
+                    onTasksClick = { navigateToTab(AppRoutes.TASKS) },
+                    onWishesClick = { navigateToTab(AppRoutes.WISHES) }
+                )
+            }
         }
 
+        // История личных начислений
+        composable(AppRoutes.POINTS_HISTORY) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            val authState by authViewModel.uiState.collectAsState()
+            val pointsViewModel: PointsViewModel = hiltViewModel()
 
-        // Экран желаний
+            LaunchedEffect(Unit) { authViewModel.restoreSession() }
+            val profile = authState.profile
+            val familyGroupId = createdFamily?.familyGroupId ?: profile?.familyGroupId
+
+            if (!authState.sessionChecked || profile == null || familyGroupId == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFF7044B5))
+                }
+            } else {
+                PointsHistoryScreen(
+                    familyGroupId = familyGroupId,
+                    viewModel = pointsViewModel,
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+        }
+
+        // Личный список желаний текущего участника
         composable(AppRoutes.WISHES) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    WishesScreen(
-                        wishes = wishes,
-                        onAddWish = {
-                            wishToEdit = null
-                            navController.navigate(AppRoutes.ADD_WISH)
-                        },
-                        onEditWish = { wish ->
-                            wishToEdit = wish
-                            navController.navigate(AppRoutes.ADD_WISH)
-                        },
-                        onOpenGoal = {
-                            navController.navigate(AppRoutes.MY_GOAL)
-                        },
-                        onOpenApproval = {
-                            navController.navigate(AppRoutes.WISH_APPROVAL)
-                        }
+            val authViewModel: AuthViewModel = hiltViewModel()
+            val authState by authViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { authViewModel.restoreSession() }
+            val currentUserId = authState.profile?.userId ?: 0L
+            val personalWishes = wishesByUserId[currentUserId].orEmpty()
+            val personalBalance = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0
+
+            if (!authState.sessionChecked || currentUserId == 0L) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFF7044B5))
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        WishesScreen(
+                            wishes = personalWishes,
+                            starBalance = personalBalance,
+                            onAddWish = {
+                                wishOwnerId = currentUserId
+                                wishToEdit = null
+                                navController.navigate(AppRoutes.ADD_WISH)
+                            },
+                            onEditWish = { wish ->
+                                wishOwnerId = currentUserId
+                                wishToEdit = wish
+                                navController.navigate(AppRoutes.ADD_WISH)
+                            },
+                            onWishClick = { wishId ->
+                                personalWishes.firstOrNull { it.id == wishId }?.let { wish ->
+                                    goalsByUserId = goalsByUserId + (currentUserId to wish)
+                                    navController.navigate(AppRoutes.MY_GOAL)
+                                }
+                            },
+                            onOpenGoal = { navController.navigate(AppRoutes.MY_GOAL) },
+                            onOpenApproval = { navController.navigate(AppRoutes.WISH_APPROVAL) }
+                        )
+                    }
+                    ChorlyBottomBar(
+                        selectedRoute = AppRoutes.WISHES,
+                        onFamilyClick = { navigateToTab(AppRoutes.FAMILY_MEMBERS) },
+                        onTasksClick = { navigateToTab(AppRoutes.TASKS) },
+                        onPointsClick = { navigateToTab(AppRoutes.POINTS) },
+                        onWishesClick = { navigateToTab(AppRoutes.WISHES) }
                     )
                 }
-
-                ChorlyBottomBar(
-                    selectedRoute = AppRoutes.WISHES,
-                    onFamilyClick = {
-                        navigateToTab(AppRoutes.FAMILY_MEMBERS)
-                    },
-                    onTasksClick = {
-                        navigateToTab(AppRoutes.TASKS)
-                    },
-                    onPointsClick = {
-                        navigateToTab(AppRoutes.POINTS)
-                    },
-                    onWishesClick = {
-                        navigateToTab(AppRoutes.WISHES)
-                    }
-                )
             }
         }
 
-        // Добавление желания
+        // Добавление желания в личный список текущего пользователя
         composable(AppRoutes.ADD_WISH) {
             AddWishScreen(
                 initialWish = wishToEdit,
@@ -912,71 +956,79 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     navController.popBackStack()
                 },
                 onSaveWish = { title, description, price ->
-
+                    val ownerId = wishOwnerId
+                    val ownerWishes = wishesByUserId[ownerId].orEmpty()
                     val editingWish = wishToEdit
-
-                    if (editingWish != null) {
-                        wishes = wishes.map { wish ->
-                            if (wish.id == editingWish.id) {
-                                wish.copy(
-                                    title = title,
-                                    description = description,
-                                    price = price
-                                )
-                            } else {
-                                wish
-                            }
+                    val updated = if (editingWish != null) {
+                        ownerWishes.map { wish ->
+                            if (wish.id == editingWish.id) wish.copy(
+                                title = title,
+                                description = description,
+                                price = price
+                            ) else wish
                         }
                     } else {
-                        val newWish = WishUi(
+                        ownerWishes + WishUi(
                             id = System.currentTimeMillis(),
                             title = title,
                             description = description,
                             price = price,
                             status = "На проверке"
                         )
-
-                        wishes = wishes + newWish
                     }
-
+                    wishesByUserId = wishesByUserId + (ownerId to updated)
                     wishToEdit = null
                     navController.popBackStack()
                 }
             )
         }
-// Родительская проверка желаний
+
+        // Одобрение пока работает с локальными желаниями; серверного wishes API в backend нет.
         composable(AppRoutes.WISH_APPROVAL) {
+            val pendingWishes = wishesByUserId.flatMap { (ownerId, ownerWishes) ->
+                ownerWishes.filter { it.status == "На проверке" }.map { wish ->
+                    WishApprovalUi(
+                        id = wish.id,
+                        title = wish.title,
+                        description = wish.description,
+                        price = wish.price,
+                        authorName = createdMembers.firstOrNull { it.userId == ownerId }?.name ?: "Участник семьи"
+                    )
+                }
+            }
             WishApprovalScreen(
-                wishes = emptyList(),
+                wishes = pendingWishes,
                 isLoading = false,
                 onApprove = { wishId ->
-                    // Подключим API одобрения позже
+                    wishesByUserId = wishesByUserId.mapValues { (_, list) ->
+                        list.map { if (it.id == wishId) it.copy(status = "Одобрено") else it }
+                    }
                 },
                 onReject = { wishId ->
-                    // Подключим API отклонения позже
+                    wishesByUserId = wishesByUserId.mapValues { (_, list) ->
+                        list.map { if (it.id == wishId) it.copy(status = "Отклонено") else it }
+                    }
                 },
-                onBackClick = {
-                    navController.popBackStack()
-                }
+                onBackClick = { navController.popBackStack() }
             )
         }
 
-// Личная цель
+        // Личная цель выбранного желания и личный баланс звёздочек
         composable(AppRoutes.MY_GOAL) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            val authState by authViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { authViewModel.restoreSession() }
+            val currentUserId = authState.profile?.userId ?: 0L
+            val goal = goalsByUserId[currentUserId]
+            val personalBalance = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0
             MyGoalScreen(
-                goalTitle = null,
-                goalDescription = "",
-                requiredStars = 0,
-                currentStars = 0,
-                onChooseWish = {
-                    navController.navigate(AppRoutes.WISHES)
-                },
-                onRequestReward = {
-                    // Подключим API получения награды позже
-                },
-                onBackClick = {
-                    navController.popBackStack()
-                }
+                goalTitle = goal?.title,
+                goalDescription = goal?.description.orEmpty(),
+                requiredStars = goal?.price ?: 0,
+                currentStars = personalBalance,
+                onChooseWish = { navController.navigate(AppRoutes.WISHES) },
+                onRequestReward = { /* Подключим запрос награды после появления wishes API на backend. */ },
+                onBackClick = { navController.popBackStack() }
             )
         }
 
@@ -991,6 +1043,10 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     createdFamily = null
                     createdMembers = emptyList()
                     createdRatings = emptyList()
+                    wishesByUserId = emptyMap()
+                    goalsByUserId = emptyMap()
+                    wishOwnerId = 0L
+                    wishToEdit = null
                     currentFamilyName = "Наша семья"
 
                     navController.navigate(AppRoutes.EMAIL) {
@@ -1011,48 +1067,5 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun TemporaryTabScreen(
-    title: String,
-    subtitle: String,
-    selectedRoute: String,
-    onFamilyClick: () -> Unit,
-    onTasksClick: () -> Unit,
-    onPointsClick: () -> Unit,
-    onWishesClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = title,
-                color = Color(0xFF39205F),
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = subtitle,
-                modifier = Modifier.padding(16.dp),
-                color = Color(0xFF827493)
-            )
-        }
-
-        ChorlyBottomBar(
-            selectedRoute = selectedRoute,
-            onFamilyClick = onFamilyClick,
-            onTasksClick = onTasksClick,
-            onPointsClick = onPointsClick,
-            onWishesClick = onWishesClick
-        )
     }
 }

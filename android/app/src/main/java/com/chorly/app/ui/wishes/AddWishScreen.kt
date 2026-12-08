@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chorly.app.ui.components.StarIcon
 
 private val AddWishPurple = Color(0xFF7044B5)
 private val AddWishDark = Color(0xFF39205F)
@@ -55,7 +56,7 @@ fun AddWishScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = if (initialWish == null) "Новое желание ✨" else "Редактирование ✏️",
+            text = if (initialWish == null) "Новое желание" else "Редактирование ✏️",
             color = AddWishDark,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold
@@ -122,11 +123,7 @@ fun AddWishScreen(
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Например, 100") },
             trailingIcon = {
-                Text(
-                    text = "⭐",
-                    modifier = Modifier.padding(end = 14.dp),
-                    fontSize = 22.sp
-                )
+                Box(Modifier.padding(end = 14.dp)) { StarIcon(22.dp) }
             },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Number

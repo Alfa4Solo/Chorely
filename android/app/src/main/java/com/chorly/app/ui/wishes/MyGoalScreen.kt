@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chorly.app.ui.components.StarIcon
 
 private val GoalPurple = Color(0xFF7044B5)
 private val GoalDark = Color(0xFF39205F)
@@ -56,7 +57,7 @@ fun MyGoalScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Моя цель ⭐",
+            text = "Моя цель",
             color = GoalDark,
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold
@@ -92,7 +93,7 @@ fun MyGoalScreen(
                             .background(GoalMint, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("🌟", fontSize = 44.sp)
+                        StarIcon(48.dp)
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -231,12 +232,11 @@ fun MyGoalScreen(
                                 color = GoalMuted,
                                 fontSize = 12.sp
                             )
-                            Text(
-                                text = "$safeCurrent ⭐",
-                                color = GoalDark,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = "$safeCurrent", color = GoalDark, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                StarIcon(17.dp)
+                            }
                         }
 
                         Column(horizontalAlignment = Alignment.End) {
@@ -245,12 +245,11 @@ fun MyGoalScreen(
                                 color = GoalMuted,
                                 fontSize = 12.sp
                             )
-                            Text(
-                                text = "$requiredStars ⭐",
-                                color = GoalDark,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = "$requiredStars", color = GoalDark, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                StarIcon(17.dp)
+                            }
                         }
                     }
 
@@ -292,12 +291,11 @@ fun MyGoalScreen(
 
                         Spacer(modifier = Modifier.height(5.dp))
 
-                        Text(
-                            text = "$remaining ⭐",
-                            color = GoalPurple,
-                            fontSize = 25.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = "$remaining", color = GoalPurple, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(6.dp))
+                            StarIcon(23.dp)
+                        }
 
                         Spacer(modifier = Modifier.height(8.dp))
 

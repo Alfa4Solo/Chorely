@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chorly.app.ui.components.StarIcon
 
 private val ApprovalPurple = Color(0xFF7044B5)
 private val ApprovalDark = Color(0xFF39205F)
@@ -80,7 +81,7 @@ fun WishApprovalScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🌟", fontSize = 54.sp)
+                    StarIcon(58.dp)
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = "Пока нет новых желаний",
@@ -134,11 +135,7 @@ private fun WishApprovalCard(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFFF0E8FF)
                 ) {
-                    Text(
-                        text = "⭐",
-                        modifier = Modifier.padding(11.dp),
-                        fontSize = 23.sp
-                    )
+                    Box(Modifier.padding(11.dp)) { StarIcon(25.dp) }
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chorly.app.ui.components.StarIcon
 
 private val WishPurple = Color(0xFF7044B5)
 private val WishDark = Color(0xFF39205F)
@@ -51,7 +52,7 @@ fun WishesScreen(
             .padding(top = 18.dp, bottom = 28.dp)
     ) {
         Text(
-            text = "Мои желания ✨",
+            text = "Мои желания",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = WishDark
@@ -89,12 +90,11 @@ fun WishesScreen(
 
                     Spacer(modifier = Modifier.height(5.dp))
 
-                    Text(
-                        text = "$starBalance ⭐",
-                        color = Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = starBalance.toString(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(6.dp))
+                        StarIcon(29.dp)
+                    }
 
                     Text(
                         text = "Твои старания превращаются в мечты",
@@ -103,10 +103,7 @@ fun WishesScreen(
                     )
                 }
 
-                Text(
-                    text = "⭐",
-                    fontSize = 48.sp
-                )
+                StarIcon(48.dp)
             }
         }
 
@@ -120,10 +117,11 @@ fun WishesScreen(
                 containerColor = WishPurple
             )
         ) {
-            Text(
-                text = "⭐ Моя текущая цель",
-                modifier = Modifier.padding(vertical = 5.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
+                StarIcon(18.dp)
+                Spacer(Modifier.width(6.dp))
+                Text("Моя текущая цель")
+            }
         }
 
         OutlinedButton(
@@ -181,7 +179,7 @@ fun WishesScreen(
                             .background(WishMint, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "🌟", fontSize = 38.sp)
+                        StarIcon(42.dp)
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -258,11 +256,11 @@ fun WishesScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${wish.price} ⭐",
-                                color = WishPurple,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = wish.price.toString(), color = WishPurple, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                StarIcon(17.dp)
+                            }
 
                             Spacer(modifier = Modifier.weight(1f))
 

@@ -17,6 +17,7 @@ object AppRoutes {
     // Основные вкладки
     const val TASKS = "tasks"
     const val POINTS = "points"
+    const val POINTS_HISTORY = "points_history"
     const val WISHES = "wishes"
 
     // Экраны желаний

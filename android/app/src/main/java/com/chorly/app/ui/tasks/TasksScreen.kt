@@ -26,10 +26,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,13 +49,21 @@ import androidx.compose.ui.unit.sp
 import com.chorly.app.data.tasks.CreateTaskRequest
 import com.chorly.app.data.tasks.TaskResponse
 import com.chorly.app.navigation.AppRoutes
+import com.chorly.app.ui.components.StarIcon
 import com.chorly.app.ui.components.ChorlyBottomBar
+import java.time.Instant
+import java.time.ZoneOffset
 
 private val TasksPurple = Color(0xFF7044B5)
 private val TasksPurpleDark = Color(0xFF4B2B83)
 private val TasksBackground = Color(0xFFF7F3FF)
 private val TasksText = Color(0xFF39205F)
 private val TasksMuted = Color(0xFF817493)
+
+data class TaskAssigneeUi(
+    val userId: Long,
+    val name: String
+)
 
 private data class TaskColumnInfo(
     val status: String,
@@ -73,6 +84,7 @@ fun TasksScreen(
     familyGroupId: Long,
     isParent: Boolean,
     viewModel: TaskViewModel,
+    members: List<TaskAssigneeUi> = emptyList(),
     onFamilyClick: () -> Unit,
     onPointsClick: () -> Unit,
     onWishesClick: () -> Unit
@@ -289,7 +301,8 @@ fun TasksScreen(
                         onStart = viewModel::startTask,
                         onComplete = viewModel::completeTask,
                         onApprove = viewModel::approveTask,
-                        onReject = viewModel::rejectTask
+                        onReject = viewModel::rejectTask,
+                        members = members
                     )
                 }
 
@@ -309,6 +322,7 @@ fun TasksScreen(
     if (showCreateDialog) {
         CreateTaskDialog(
             familyGroupId = familyGroupId,
+            members = members,
             isLoading = uiState.isActionLoading,
             onDismiss = {
                 showCreateDialog = false
@@ -330,7 +344,8 @@ private fun TaskColumn(
     onStart: (Long) -> Unit,
     onComplete: (Long) -> Unit,
     onApprove: (Long) -> Unit,
-    onReject: (Long) -> Unit
+    onReject: (Long) -> Unit,
+    members: List<TaskAssigneeUi>
 ) {
     Column(
         modifier = Modifier
@@ -411,6 +426,7 @@ private fun TaskColumn(
             tasks.forEach { task ->
                 TaskCard(
                     task = task,
+                    members = members,
                     isParent = isParent,
                     isActionLoading = isActionLoading,
                     onStart = { onStart(task.taskId) },
@@ -429,6 +445,7 @@ private fun TaskColumn(
 @Composable
 private fun TaskCard(
     task: TaskResponse,
+    members: List<TaskAssigneeUi>,
     isParent: Boolean,
     isActionLoading: Boolean,
     onStart: () -> Unit,
@@ -478,16 +495,19 @@ private fun TaskCard(
                 color = Color(0xFFFFF1C9),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text(
-                    text = "★ ${task.points} очков",
-                    color = Color(0xFF936B16),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(
-                        horizontal = 10.dp,
-                        vertical = 6.dp
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StarIcon(16.dp)
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "${task.points} очков",
+                        color = Color(0xFF936B16),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
                     )
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(9.dp))
@@ -495,7 +515,7 @@ private fun TaskCard(
             Text(
                 text = when {
                     task.assigneeId == null -> "Пока никто не взял"
-                    else -> "ID исполнителя: ${task.assigneeId}"
+                    else -> "Исполнитель: ${members.firstOrNull { it.userId == task.assigneeId }?.name ?: "участник семьи"}"
                 },
                 color = TasksMuted,
                 fontSize = 12.sp
@@ -592,6 +612,7 @@ private fun TaskActionButton(
 @Composable
 private fun CreateTaskDialog(
     familyGroupId: Long,
+    members: List<TaskAssigneeUi>,
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onCreate: (CreateTaskRequest) -> Unit
@@ -599,6 +620,10 @@ private fun CreateTaskDialog(
     var name by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var pointsText by rememberSaveable { mutableStateOf("10") }
+    var assigneeId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dueAt by rememberSaveable { mutableStateOf("") }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val datePickerState = rememberDatePickerState()
 
     val points = pointsText.toIntOrNull()
     val canCreate = name.isNotBlank() &&
@@ -657,6 +682,34 @@ private fun CreateTaskDialog(
 
                 Spacer(modifier = Modifier.height(7.dp))
 
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Кому назначить?", color = TasksText, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { assigneeId = null }) {
+                        Text(if (assigneeId == null) "✓ Не назначено" else "Не назначено", color = TasksPurple)
+                    }
+                    members.forEach { member ->
+                        TextButton(onClick = { assigneeId = member.userId }) {
+                            Text(
+                                if (assigneeId == member.userId) "✓ ${member.name}" else member.name,
+                                color = TasksPurple
+                            )
+                        }
+                    }
+                }
+
+                Text("Срок выполнения", color = TasksText, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { showDatePicker = true }) {
+                    Text(if (dueAt.isBlank()) "▦ Выбрать дату" else "▦ $dueAt · Изменить", color = TasksPurple)
+                }
+                if (dueAt.isNotBlank()) {
+                    TextButton(onClick = { dueAt = "" }) {
+                        Text("Убрать срок", color = TasksMuted)
+                    }
+                }
                 Text(
                     text = "Задача появится в колонке «Надо».",
                     color = TasksMuted,
@@ -673,8 +726,10 @@ private fun CreateTaskDialog(
                             familyGroupId = familyGroupId,
                             name = name.trim(),
                             points = points!!,
+                            assigneeId = assigneeId,
                             description = description.trim()
-                                .takeIf { it.isNotBlank() }
+                                .takeIf { it.isNotBlank() },
+                            dueAt = dueAt.takeIf { it.isNotBlank() }
                         )
                     )
                 }
@@ -695,4 +750,23 @@ private fun CreateTaskDialog(
             }
         }
     )
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dueAt = datePickerState.selectedDateMillis?.let { millis ->
+                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                    }.orEmpty()
+                    showDatePicker = false
+                }) { Text("Выбрать", color = TasksPurple) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Отмена", color = TasksMuted) }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
