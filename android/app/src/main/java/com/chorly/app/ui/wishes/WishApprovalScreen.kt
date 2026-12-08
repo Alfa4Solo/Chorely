@@ -31,6 +31,7 @@ data class WishApprovalUi(
 fun WishApprovalScreen(
     wishes: List<WishApprovalUi>,
     isLoading: Boolean = false,
+    errorMessage: String? = null,
     onApprove: (Long) -> Unit,
     onReject: (Long) -> Unit,
     onBackClick: () -> Unit
@@ -65,6 +66,15 @@ fun WishApprovalScreen(
         )
 
         Spacer(modifier = Modifier.height(22.dp))
+
+        if (errorMessage != null) {
+            Text(
+                text = errorMessage,
+                color = Color(0xFFB3261E),
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
         if (isLoading) {
             Box(

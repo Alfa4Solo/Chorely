@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import io.ktor.client.request.patch
 
 private val FamilyJson = Json {
     ignoreUnknownKeys = true
@@ -79,6 +80,16 @@ class FamilyApi @Inject constructor(
         familyGroupId: Long
     ): List<FamilyMemberResponse> {
         return client.get("families/$familyGroupId/members").body()
+    }
+    suspend fun updateMemberRole(
+        familyGroupId: Long,
+        userId: Long,
+        role: String
+    ) {
+        client.patch("families/$familyGroupId/members/$userId/role") {
+            contentType(ContentType.Application.Json)
+            setBody(UpdateMemberRoleRequest(role))
+        }
     }
 
     suspend fun getRating(
@@ -154,3 +165,7 @@ class FamilyApi @Inject constructor(
         return FamilyJson.decodeFromString(responseText)
     }
 }
+@Serializable
+private data class UpdateMemberRoleRequest(
+    val role: String
+)
