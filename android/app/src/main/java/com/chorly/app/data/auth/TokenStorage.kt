@@ -1,3 +1,4 @@
+
 package com.chorly.app.data.auth
 
 import android.content.Context
@@ -20,12 +21,8 @@ data class StoredAuthTokens(
 
 @Singleton
 class TokenStorage @Inject constructor(
-    @ApplicationContext private val appContext: Context
+    @param:ApplicationContext private val appContext: Context
 ) {
-
-    @Volatile
-    private var inMemoryTokens: StoredAuthTokens? = null
-
     private val accessTokenKey = stringPreferencesKey("access_token")
     private val refreshTokenKey = stringPreferencesKey("refresh_token")
 
@@ -37,16 +34,9 @@ class TokenStorage @Inject constructor(
             preferences[accessTokenKey] = accessToken
             preferences[refreshTokenKey] = refreshToken
         }
-
-        inMemoryTokens = StoredAuthTokens(
-            accessToken = accessToken,
-            refreshToken = refreshToken
-        )
     }
 
     suspend fun getTokens(): StoredAuthTokens? {
-        inMemoryTokens?.let { return it }
-
         val preferences = appContext.tokenDataStore.data.first()
 
         val accessToken = preferences[accessTokenKey]
@@ -58,9 +48,7 @@ class TokenStorage @Inject constructor(
         return StoredAuthTokens(
             accessToken = accessToken,
             refreshToken = refreshToken
-        ).also {
-            inMemoryTokens = it
-        }
+        )
     }
 
     suspend fun clearTokens() {
@@ -68,8 +56,5 @@ class TokenStorage @Inject constructor(
             preferences.remove(accessTokenKey)
             preferences.remove(refreshTokenKey)
         }
-
-        inMemoryTokens = null
     }
 }
-

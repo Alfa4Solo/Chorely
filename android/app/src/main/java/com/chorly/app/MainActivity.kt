@@ -4,6 +4,7 @@ package com.chorly.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,14 +17,20 @@ import com.chorly.app.data.auth.TokenStorage
 import com.chorly.app.navigation.AppNavHost
 import com.chorly.app.ui.theme.ChorlyTheme
 import dagger.hilt.android.AndroidEntryPoint
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.auth.authProvider
+import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    private val tokenStorage by lazy {
-        TokenStorage(applicationContext)
-    }
+    @Inject
+    lateinit var tokenStorage: TokenStorage
+
+    @Inject
+    lateinit var httpClient: HttpClient
 
     private var authCompleted by mutableStateOf(false)
 
@@ -70,13 +77,29 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        lifecycleScope.launch {
-            tokenStorage.saveTokens(
-                accessToken = accessToken,
-                refreshToken = refreshToken
-            )
+        authCompleted = false
 
-            authCompleted = true
+        lifecycleScope.launch {
+            try {
+                // Сохраняем токены нового аккаунта.
+                tokenStorage.saveTokens(
+                    accessToken = accessToken,
+                    refreshToken = refreshToken
+                )
+
+                // Удаляем старые токены из кэша Ktor.
+                httpClient.authProvider<BearerAuthProvider>()?.clearToken()
+
+                // Сообщаем навигации об успешной авторизации.
+                authCompleted = true
+
+            } catch (exception: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Не удалось сохранить данные входа",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 }

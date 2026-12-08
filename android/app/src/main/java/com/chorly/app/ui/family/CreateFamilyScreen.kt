@@ -29,7 +29,9 @@ private val FamilyField = Color(0xFFF5F0FF)
 @Composable
 fun CreateFamilyScreen(
     onBack: () -> Unit,
-    onCreate: (String) -> Unit
+    onCreate: (String) -> Unit,
+    isLoading: Boolean = false,
+    error: String? = null
 ) {
     var familyName by remember {
         mutableStateOf("")
@@ -50,6 +52,7 @@ fun CreateFamilyScreen(
 
         TextButton(
             onClick = onBack,
+            enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
@@ -110,6 +113,7 @@ fun CreateFamilyScreen(
             onValueChange = {
                 if (it.length <= 100) familyName = it
             },
+            enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp),
@@ -132,17 +136,34 @@ fun CreateFamilyScreen(
                 unfocusedContainerColor = FamilyField,
                 focusedTextColor = FamilyText,
                 unfocusedTextColor = FamilyText,
-                cursorColor = FamilyPurple
+                cursorColor = FamilyPurple,
+                disabledTextColor = FamilyText,
+                disabledContainerColor = FamilyField,
+                disabledBorderColor = Color(0xFFDCCBFA)
             )
         )
+
+        if (error != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = error,
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFFB3261E),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Start
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
             onClick = {
-                onCreate(familyName.trim())
+                if (familyName.isNotBlank() && !isLoading) {
+                    onCreate(familyName.trim())
+                }
             },
-            enabled = familyName.isNotBlank(),
+            enabled = familyName.isNotBlank() && !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp),
@@ -154,12 +175,20 @@ fun CreateFamilyScreen(
                 disabledContentColor = Color.White
             )
         ) {
-            Text(
-                text = "Создать семью",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text(
+                    text = "Создать семью",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

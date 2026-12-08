@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -34,11 +35,10 @@ private val NameBorder = Color(0xFFDCCBFA)
 
 @Composable
 fun NameScreen(
-    onContinue: (String) -> Unit = {}
+    onContinue: (String) -> Unit = {},
+    isLoading: Boolean = false
 ) {
-    var name by remember {
-        mutableStateOf("")
-    }
+    var name by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -149,7 +149,7 @@ fun NameScreen(
             onClick = {
                 onContinue(name.trim())
             },
-            enabled = name.isNotBlank(),
+            enabled = name.isNotBlank() && !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -161,15 +161,29 @@ fun NameScreen(
                 disabledContentColor = Color.White
             )
         ) {
-            Text(
-                text = "Продолжить",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White
-            )
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Сохраняем...",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            } else {
+                Text(
+                    text = "Продолжить",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
-
