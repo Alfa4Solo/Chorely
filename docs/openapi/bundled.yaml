@@ -920,6 +920,73 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /wishes/{wishId}:
+    patch:
+      operationId: updateWish
+      summary: Редактировать желание
+      description: Редактировать может автор, пока желание находится в статусе pending.
+      tags:
+        - Wishes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWishRequest'
+      responses:
+        '200':
+          description: Обновлённое желание
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteWish
+      summary: Удалить отклонённое желание
+      description: Удалить может автор или parent, только если желание находится в статусе rejected.
+      tags:
+        - Wishes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: wishId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Желание удалено
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /wishes/{wishId}/approve:
     patch:
       operationId: approveWish
@@ -1468,6 +1535,22 @@ components:
           type: string
           nullable: true
           maxLength: 1000
+        price:
+          type: integer
+          minimum: 1
+          maximum: 100000
+    UpdateWishRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: null очищает описание
         price:
           type: integer
           minimum: 1
