@@ -74,6 +74,74 @@ func (r *WishRepository) RejectWish(ctx context.Context, requesterID, wishID int
 	return r.transitionPendingWish(ctx, requesterID, wishID, RejectWish, "reject wish", false)
 }
 
+func (r *WishRepository) UpdateWish(ctx context.Context, userID, wishID int64, input wish.UpdateInput) (*models.Wish, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("begin update wish transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	item, err := lockWish(ctx, tx, wishID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := getMemberRole(ctx, tx, userID, item.FamilyGroupID); err != nil {
+		return nil, err
+	}
+	if item.CreatedBy != userID {
+		return nil, wish.ErrForbidden
+	}
+	if item.Status != wish.StatusPending {
+		return nil, wish.ErrInvalidTransition
+	}
+
+	updated, err := scanWish(tx.QueryRowContext(ctx, UpdateWish,
+		item.ID,
+		input.Title,
+		input.UpdateDescription,
+		input.Description,
+		input.Price,
+	))
+	if err != nil {
+		return nil, fmt.Errorf("update wish: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit update wish transaction: %w", err)
+	}
+	return updated, nil
+}
+
+func (r *WishRepository) DeleteWish(ctx context.Context, userID, wishID int64) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete wish transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	item, err := lockWish(ctx, tx, wishID)
+	if err != nil {
+		return err
+	}
+	role, err := getMemberRole(ctx, tx, userID, item.FamilyGroupID)
+	if err != nil {
+		return err
+	}
+	if item.CreatedBy != userID && role != "parent" {
+		return wish.ErrForbidden
+	}
+	if item.Status != wish.StatusRejected {
+		return wish.ErrInvalidTransition
+	}
+
+	if _, err := tx.ExecContext(ctx, DeleteWish, item.ID); err != nil {
+		return fmt.Errorf("delete wish: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete wish transaction: %w", err)
+	}
+	return nil
+}
+
 func (r *WishRepository) BuyWish(ctx context.Context, userID, wishID int64, now time.Time) (*models.Wish, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

@@ -5,6 +5,8 @@ import "net/http"
 // MapWishRoutes регистрирует маршруты фичи wish и её middleware.
 func MapWishRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http.Handler) http.Handler) {
 	wishMux := http.NewServeMux()
+	wishMux.HandleFunc("PATCH /{wishId}", handler.UpdateWish)
+	wishMux.HandleFunc("DELETE /{wishId}", handler.DeleteWish)
 	wishMux.HandleFunc("PATCH /{wishId}/approve", handler.ApproveWish)
 	wishMux.HandleFunc("PATCH /{wishId}/reject", handler.RejectWish)
 	wishMux.HandleFunc("POST /{wishId}/buy", handler.BuyWish)

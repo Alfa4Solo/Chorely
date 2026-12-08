@@ -78,6 +78,72 @@ func (h *Handler) ListWishes(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, response)
 }
 
+func (h *Handler) UpdateWish(w http.ResponseWriter, r *http.Request) {
+	wishID, err := strconv.ParseInt(r.PathValue("wishId"), 10, 64)
+	if err != nil || wishID <= 0 {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректный параметр пути")
+		return
+	}
+
+	var request struct {
+		Title       optionalString `json:"title"`
+		Description optionalString `json:"description"`
+		Price       optionalInt    `json:"price"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
+	}
+
+	input := wish.UpdateInput{}
+	if request.Title.Set {
+		if request.Title.Value == nil {
+			h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Название желания не может быть null")
+			return
+		}
+		input.Title = request.Title.Value
+	}
+	if request.Description.Set {
+		input.UpdateDescription = true
+		input.Description = request.Description.Value
+	}
+	if request.Price.Set {
+		if request.Price.Value == nil {
+			h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Цена не может быть null")
+			return
+		}
+		input.Price = request.Price.Value
+	}
+
+	userID, ok := h.authenticatedUserID(w, r)
+	if !ok {
+		return
+	}
+
+	updated, err := h.service.UpdateWish(r.Context(), userID, wishID, input)
+	if h.writeServiceError(w, r, err, "update wish failed") {
+		return
+	}
+	h.writeJSON(w, r, wishResponseFromModel(updated))
+}
+
+func (h *Handler) DeleteWish(w http.ResponseWriter, r *http.Request) {
+	wishID, err := strconv.ParseInt(r.PathValue("wishId"), 10, 64)
+	if err != nil || wishID <= 0 {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректный параметр пути")
+		return
+	}
+	userID, ok := h.authenticatedUserID(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.service.DeleteWish(r.Context(), userID, wishID); h.writeServiceError(w, r, err, "delete wish failed") {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) ApproveWish(w http.ResponseWriter, r *http.Request) {
 	h.wishAction(w, r, h.service.ApproveWish, "approve wish failed")
 }
@@ -174,6 +240,26 @@ func (h *Handler) writeServiceError(w http.ResponseWriter, r *http.Request, err 
 		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Внутренняя ошибка сервера")
 	}
 	return true
+}
+
+type optionalString struct {
+	Set   bool
+	Value *string
+}
+
+func (o *optionalString) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	return json.Unmarshal(data, &o.Value)
+}
+
+type optionalInt struct {
+	Set   bool
+	Value *int
+}
+
+func (o *optionalInt) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	return json.Unmarshal(data, &o.Value)
 }
 
 func (h *Handler) writeJSON(w http.ResponseWriter, r *http.Request, payload any) {

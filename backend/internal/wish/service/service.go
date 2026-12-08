@@ -20,6 +20,8 @@ const (
 type Repository interface {
 	CreateWish(context.Context, int64, int64, string, *string, int) (*models.Wish, error)
 	ListWishes(context.Context, int64, int64) ([]models.Wish, error)
+	UpdateWish(context.Context, int64, int64, wish.UpdateInput) (*models.Wish, error)
+	DeleteWish(context.Context, int64, int64) error
 	ApproveWish(context.Context, int64, int64) (*models.Wish, error)
 	RejectWish(context.Context, int64, int64) (*models.Wish, error)
 	BuyWish(context.Context, int64, int64, time.Time) (*models.Wish, error)
@@ -68,6 +70,44 @@ func (s *Service) ListWishes(ctx context.Context, requesterID, familyGroupID int
 		return nil, err
 	}
 	return s.repository.ListWishes(ctx, requesterID, familyGroupID)
+}
+
+func (s *Service) UpdateWish(ctx context.Context, userID, wishID int64, input wish.UpdateInput) (*models.Wish, error) {
+	if err := validateIDs(userID, wishID); err != nil {
+		return nil, err
+	}
+	if input.Title == nil && !input.UpdateDescription && input.Price == nil {
+		return nil, fmt.Errorf("%w: at least one field is required", wish.ErrInvalidInput)
+	}
+	if input.Title != nil {
+		title := strings.TrimSpace(*input.Title)
+		if title == "" || len(title) > maxWishTitleLength {
+			return nil, fmt.Errorf("%w: invalid wish title", wish.ErrInvalidInput)
+		}
+		input.Title = &title
+	}
+	if input.UpdateDescription && input.Description != nil {
+		description := strings.TrimSpace(*input.Description)
+		if len(description) > maxWishDescriptionLength {
+			return nil, fmt.Errorf("%w: wish description is too long", wish.ErrInvalidInput)
+		}
+		if description == "" {
+			input.Description = nil
+		} else {
+			input.Description = &description
+		}
+	}
+	if input.Price != nil && (*input.Price <= 0 || *input.Price > maxWishPrice) {
+		return nil, fmt.Errorf("%w: invalid wish price", wish.ErrInvalidInput)
+	}
+	return s.repository.UpdateWish(ctx, userID, wishID, input)
+}
+
+func (s *Service) DeleteWish(ctx context.Context, userID, wishID int64) error {
+	if err := validateIDs(userID, wishID); err != nil {
+		return err
+	}
+	return s.repository.DeleteWish(ctx, userID, wishID)
 }
 
 func (s *Service) ApproveWish(ctx context.Context, requesterID, wishID int64) (*models.Wish, error) {
