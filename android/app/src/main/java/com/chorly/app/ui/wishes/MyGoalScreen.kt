@@ -278,7 +278,7 @@ fun MyGoalScreen(
                             )
                         ) {
                             Text(
-                                text = "Запросить награду 🎁",
+                                text = "Купить за звёзды 🎁",
                                 modifier = Modifier.padding(vertical = 5.dp)
                             )
                         }

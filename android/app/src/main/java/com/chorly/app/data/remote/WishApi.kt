@@ -50,6 +50,11 @@ class WishApi @Inject constructor(
         }.body()
     }
 
+    // Купить одобренное желание за личные звёзды пользователя.
+    suspend fun buyWish(wishId: Long): WishResponse {
+        return client.post("wishes/$wishId/buy").body()
+    }
+
     // Одобрить желание (для родителя)
     suspend fun approveWish(wishId: Long): WishResponse {
         return client.patch("wishes/$wishId/approve").body()

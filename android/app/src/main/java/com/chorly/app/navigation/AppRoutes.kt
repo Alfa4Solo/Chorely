@@ -25,6 +25,7 @@ object AppRoutes {
     const val WISH_APPROVAL = "wish_approval"
     const val MY_GOAL = "my_goal"
     const val CHOOSE_GOAL = "choose_goal"
+    const val WISH_PURCHASE = "wish_purchase"
 
     // Профили участников
     const val PROFILE = "profile/{userId}"
