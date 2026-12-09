@@ -960,9 +960,23 @@ fun AppNavHost(authCompleted: Boolean = false) {
             LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
 
             val currentUserId = wishesState.userId ?: 0L
-            val personalWishes = wishesState.wishes
-                .filter { it.createdBy == currentUserId }
-                .map { it.toWishUi() }
+            val childMembers = createdMembers.filter { member ->
+                member.role.equals("CHILD", ignoreCase = true) ||
+                        member.roleDisplayName.equals("Ребёнок", ignoreCase = true)
+            }
+            val childUserIds = childMembers.map { it.userId }.toSet()
+            val visibleWishes = if (wishesState.isParent) {
+                wishesState.wishes.filter { it.createdBy in childUserIds }
+            } else {
+                wishesState.wishes.filter { it.createdBy == currentUserId }
+            }
+            val personalWishes = visibleWishes.map { wish ->
+                wish.toWishUi().copy(
+                    authorName = if (wishesState.isParent) {
+                        childMembers.firstOrNull { it.userId == wish.createdBy }?.name
+                    } else null
+                )
+            }
             val personalBalance = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0
 
             if (wishesState.isLoading && wishesState.userId == null) {
@@ -976,20 +990,31 @@ fun AppNavHost(authCompleted: Boolean = false) {
                             wishes = personalWishes,
                             starBalance = personalBalance,
                             isParent = wishesState.isParent,
+                            pendingApprovalCount = if (wishesState.isParent) {
+                                personalWishes.count { it.status.equals("pending", ignoreCase = true) }
+                            } else 0,
                             onAddWish = {
-                                wishToEdit = null
-                                navController.navigate(AppRoutes.ADD_WISH)
+                                if (!wishesState.isParent) {
+                                    wishToEdit = null
+                                    navController.navigate(AppRoutes.ADD_WISH)
+                                }
                             },
                             onEditWish = { wish ->
-                                wishToEdit = wish
-                                navController.navigate(AppRoutes.ADD_WISH)
+                                if (!wishesState.isParent) {
+                                    wishToEdit = wish
+                                    navController.navigate(AppRoutes.ADD_WISH)
+                                }
                             },
                             onWishClick = { wishId ->
-                                if (wishesState.wishes.any { it.wishId == wishId && it.createdBy == currentUserId }) {
+                                if (!wishesState.isParent && wishesState.wishes.any {
+                                        it.wishId == wishId && it.createdBy == currentUserId
+                                    }) {
                                     navController.navigate(AppRoutes.MY_GOAL)
                                 }
                             },
-                            onOpenGoal = { navController.navigate(AppRoutes.MY_GOAL) },
+                            onOpenGoal = {
+                                if (!wishesState.isParent) navController.navigate(AppRoutes.MY_GOAL)
+                            },
                             onOpenApproval = {
                                 if (wishesState.isParent) navController.navigate(AppRoutes.WISH_APPROVAL)
                             },
@@ -1024,8 +1049,15 @@ fun AppNavHost(authCompleted: Boolean = false) {
                             navController.popBackStack()
                         }
                     } else {
-                        // Backend API пока не содержит endpoint редактирования.
-                        // Не выдаём локальное изменение за сохранённое на сервере.
+                        wishesViewModel.updateWish(
+                            wishId = wishToEdit!!.id,
+                            title = title,
+                            description = description,
+                            price = price
+                        ) {
+                            wishToEdit = null
+                            navController.popBackStack()
+                        }
                     }
                 }
             )

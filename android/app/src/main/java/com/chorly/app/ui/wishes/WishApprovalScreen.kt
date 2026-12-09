@@ -51,7 +51,7 @@ fun WishApprovalScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Желания семьи",
+            text = "Проверка желаний",
             color = ApprovalDark,
             fontSize = 27.sp,
             fontWeight = FontWeight.Bold
@@ -60,7 +60,7 @@ fun WishApprovalScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Проверьте желания и помогите мечтам сбываться 💜",
+            text = "Посмотри, о чём мечтают дети, и одобри или отклони их желания.",
             color = ApprovalMuted,
             fontSize = 14.sp
         )
@@ -101,7 +101,7 @@ fun WishApprovalScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Когда участники семьи отправят желания, они появятся здесь.",
+                        text = "Когда дети отправят желания, они появятся здесь.",
                         color = ApprovalMuted,
                         fontSize = 13.sp
                     )

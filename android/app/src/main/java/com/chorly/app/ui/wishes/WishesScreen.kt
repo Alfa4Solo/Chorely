@@ -29,7 +29,8 @@ data class WishUi(
     val title: String,
     val description: String,
     val price: Int,
-    val status: String
+    val status: String,
+    val authorName: String? = null
 )
 
 @Composable
@@ -42,6 +43,7 @@ fun WishesScreen(
     onEditWish: (WishUi) -> Unit = {},
     onOpenGoal: () -> Unit = {},
     onOpenApproval: () -> Unit = {},
+    pendingApprovalCount: Int = 0,
     errorMessage: String? = null
 ) {
     val visibleWishes = wishes.filterNot { wish ->
@@ -58,7 +60,7 @@ fun WishesScreen(
             .padding(top = 18.dp, bottom = 28.dp)
     ) {
         Text(
-            text = "Мои желания",
+            text = if (isParent) "Желания детей" else "Мои желания",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             color = WishDark
@@ -67,7 +69,9 @@ fun WishesScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Маленькие шаги — большие мечты!",
+            text = if (isParent)
+                "Здесь собраны желания детей. Проверяй их и помогай им исполнять мечты."
+            else "Маленькие шаги — большие мечты!",
             fontSize = 14.sp,
             color = WishMuted
         )
@@ -83,7 +87,7 @@ fun WishesScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        Card(
+        if (!isParent) Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
@@ -124,7 +128,7 @@ fun WishesScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Button(
+        if (!isParent) Button(
             onClick = onOpenGoal,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(15.dp),
@@ -145,11 +149,33 @@ fun WishesScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(15.dp)
             ) {
-                Text(
-                    text = "Проверка желаний (для родителей)",
-                    color = WishPurple,
-                    modifier = Modifier.padding(vertical = 5.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Проверка желаний",
+                        color = WishPurple,
+                        modifier = Modifier.padding(vertical = 5.dp)
+                    )
+
+                    if (pendingApprovalCount > 0) {
+                        Spacer(modifier = Modifier.width(9.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(Color(0xFFE5484D), CircleShape)
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (pendingApprovalCount > 99) "99+" else pendingApprovalCount.toString(),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -160,7 +186,7 @@ fun WishesScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Мой список",
+                text = if (isParent) "Все желания детей" else "Мой список",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = WishDark,
@@ -168,7 +194,7 @@ fun WishesScreen(
             )
 
             Text(
-                text = "${wishes.size} желаний",
+                text = "${visibleWishes.size} желаний",
                 fontSize = 13.sp,
                 color = WishMuted
             )
@@ -176,7 +202,7 @@ fun WishesScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        if (wishes.isEmpty()) {
+        if (visibleWishes.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -202,7 +228,7 @@ fun WishesScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(
-                        text = "Здесь появятся твои мечты!",
+                        text = if (isParent) "Пока нет желаний от детей" else "Здесь появятся твои мечты!",
                         color = WishDark,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -212,7 +238,9 @@ fun WishesScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Добавь желание, укажи его стоимость в звёздах и постепенно копи на него.",
+                        text = if (isParent)
+                            "Когда дети добавят желания, они появятся здесь. Ты сможешь проверить их и одобрить или отклонить."
+                        else "Добавь желание, укажи его стоимость в звёздах и постепенно копи на него.",
                         color = WishMuted,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
@@ -221,7 +249,7 @@ fun WishesScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    Button(
+                    if (!isParent) Button(
                         onClick = onAddWish,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = WishPurple
@@ -293,7 +321,8 @@ fun WishesScreen(
                                     val isApproved = wish.status.trim().equals("approved", ignoreCase = true) ||
                                             wish.status.trim().equals("одобрено", ignoreCase = true)
 
-                                    if (!isApproved) {                                        IconButton(
+                                    if (!isParent && !isApproved) {
+                                        IconButton(
                                             onClick = { onEditWish(wish) },
                                             modifier = Modifier.size(34.dp)
                                         ) {
@@ -307,6 +336,16 @@ fun WishesScreen(
                                 }
 
                                 Spacer(Modifier.height(10.dp))
+
+                                if (isParent && !wish.authorName.isNullOrBlank()) {
+                                    Text(
+                                        text = "От: ${wish.authorName}",
+                                        color = WishMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                }
 
                                 Text(
                                     text = wish.title,
@@ -366,7 +405,7 @@ fun WishesScreen(
 
         }
 
-        if (wishes.isNotEmpty()) {
+        if (!isParent && visibleWishes.isNotEmpty()) {
             OutlinedButton(
                 onClick = onAddWish,
                 modifier = Modifier

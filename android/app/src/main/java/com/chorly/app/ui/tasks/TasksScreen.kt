@@ -5,16 +5,21 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,9 +48,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chorly.app.R
 import com.chorly.app.data.tasks.CreateTaskRequest
 import com.chorly.app.data.tasks.TaskResponse
 import com.chorly.app.navigation.AppRoutes
@@ -73,10 +81,10 @@ private data class TaskColumnInfo(
 )
 
 private val taskColumns = listOf(
-    TaskColumnInfo("todo", "Надо", Color(0xFFFFF0D8), Color(0xFFE9A83D)),
-    TaskColumnInfo("in_progress", "В работе", Color(0xFFEDE6FF), Color(0xFF8962D2)),
-    TaskColumnInfo("pending_approve", "На проверке", Color(0xFFFFE8ED), Color(0xFFD66C87)),
-    TaskColumnInfo("done", "Готово", Color(0xFFE3F5E8), Color(0xFF55A66C))
+    TaskColumnInfo("todo", "Надо", Color(0xFFE1D4FF), Color(0xFF8050D0)),
+    TaskColumnInfo("in_progress", "В работе", Color(0xFFFFE5B5), Color(0xFFD98B16)),
+    TaskColumnInfo("pending_approve", "На проверке", Color(0xFFCDECEF), Color(0xFF328B98)),
+    TaskColumnInfo("done", "Готово", Color(0xFFCFF0D7), Color(0xFF399653))
 )
 
 @Composable
@@ -96,131 +104,51 @@ fun TasksScreen(
         viewModel.loadTasks(familyGroupId)
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(TasksBackground)
-            .statusBarsPadding()
     ) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(top = 16.dp, bottom = 12.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
         ) {
-            // Фиолетовая шапка
-            Card(
+            // Более выразительный заголовок доски.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = TasksPurple
-                ),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 5.dp
-                )
+                    .padding(top = 9.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = 20.dp,
-                            end = 16.dp,
-                            top = 19.dp,
-                            bottom = 19.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Surface(
-                            color = Color.White.copy(alpha = 0.18f),
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text(
-                                text = "НАША СЕМЬЯ · НАШИ ДЕЛА",
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                modifier = Modifier.padding(
-                                    horizontal = 10.dp,
-                                    vertical = 6.dp
-                                )
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = "Наши задачи",
-                            color = Color.White,
-                            fontSize = 29.sp,
-                            lineHeight = 34.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-
-                        Spacer(modifier = Modifier.height(3.dp))
-
-                        Text(
-                            text = "Маленькие дела — большие победы!",
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp
-                        )
-                    }
-
-                    if (isParent) {
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Button(
-                            onClick = { showCreateDialog = true },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = TasksPurpleDark
-                            ),
-                            shape = RoundedCornerShape(15.dp)
-                        ) {
-                            Text(
-                                text = "+ Создать",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            if (uiState.isLoading && uiState.tasks.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = TasksPurple)
-                }
+                Text(
+                    text = "Задачи",
+                    color = TasksPurpleDark,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.3.sp
+                )
+                Text(
+                    text = "Маленькие дела — большие победы!",
+                    color = TasksMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
 
             uiState.error?.let { message ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFFFFE8E8)
-                    ),
-                    shape = RoundedCornerShape(16.dp)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE8E8)),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
                         text = message,
                         color = Color(0xFF9B3030),
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(14.dp)
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(8.dp)
                     )
                 }
             }
@@ -229,94 +157,96 @@ fun TasksScreen(
                 Text(
                     text = message,
                     color = Color(0xFF39804C),
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 18.dp,
-                        end = 18.dp,
-                        bottom = 11.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Доска семьи",
-                        color = TasksText,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(
-                        text = "Листай колонки, чтобы увидеть все задачи",
-                        color = TasksMuted,
-                        fontSize = 12.sp
-                    )
-                }
-
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(
-                        1.dp,
-                        Color(0xFFE8DDF8)
-                    )
+            if (uiState.isLoading && uiState.tasks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "${uiState.tasks.size} всего",
-                        color = TasksPurple,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(
-                            horizontal = 11.dp,
-                            vertical = 7.dp
-                        )
-                    )
+                    CircularProgressIndicator(color = TasksPurple)
+                }
+            } else {
+                // Все четыре колонки одновременно помещаются на экран.
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 5.dp, vertical = 5.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = if (isParent) 48.dp else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        taskColumns.forEach { column ->
+                            TaskColumn(
+                                modifier = Modifier
+                                    .width(180.dp)
+                                    .fillMaxHeight(),
+                                info = column,
+                                tasks = uiState.tasks.filter { it.status == column.status },
+                                isParent = isParent,
+                                isActionLoading = uiState.isActionLoading,
+                                onStart = viewModel::startTask,
+                                onComplete = viewModel::completeTask,
+                                onApprove = viewModel::approveTask,
+                                onReject = viewModel::rejectTask,
+                                members = members
+                            )
+                        }
+                    }
+
+                    // Кнопка создания находится внизу слева над нижней навигацией.
+                    if (isParent) {
+                        Button(
+                            onClick = { showCreateDialog = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 2.dp, bottom = 5.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TasksPurple,
+                                contentColor = Color.White
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+                        ) {
+                            Text(
+                                text = "+ Создать задачу",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
-            Row(
-                modifier = Modifier.horizontalScroll(
-                    rememberScrollState()
-                ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Spacer(modifier = Modifier.width(5.dp))
-
-                taskColumns.forEach { column ->
-                    TaskColumn(
-                        info = column,
-                        tasks = uiState.tasks.filter {
-                            it.status == column.status
-                        },
-                        isParent = isParent,
-                        isActionLoading = uiState.isActionLoading,
-                        onStart = viewModel::startTask,
-                        onComplete = viewModel::completeTask,
-                        onApprove = viewModel::approveTask,
-                        onReject = viewModel::rejectTask,
-                        members = members
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(5.dp))
-            }
+            ChorlyBottomBar(
+                selectedRoute = AppRoutes.TASKS,
+                onFamilyClick = onFamilyClick,
+                onTasksClick = {},
+                onPointsClick = onPointsClick,
+                onWishesClick = onWishesClick
+            )
         }
 
-        ChorlyBottomBar(
-            selectedRoute = AppRoutes.TASKS,
-            onFamilyClick = onFamilyClick,
-            onTasksClick = {},
-            onPointsClick = onPointsClick,
-            onWishesClick = onWishesClick
-        )
+        // Экран успеха поверх доски заданий.
+        uiState.completionTaskName?.let { taskName ->
+            TaskSuccessScreen(
+                taskName = taskName,
+                onTasksClick = viewModel::clearCompletionScreen
+            )
+        }
     }
 
     if (showCreateDialog) {
@@ -336,7 +266,120 @@ fun TasksScreen(
 }
 
 @Composable
+private fun TaskSuccessScreen(
+    taskName: String,
+    onTasksClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(TasksBackground)
+    ) {
+        // Иллюстрация Швабрика сохраняет исходные пропорции.
+        Image(
+            painter = painterResource(id = R.drawable.task_success_background),
+            contentDescription = "Швабрик с метлой",
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .aspectRatio(960f / 1536f),
+            contentScale = ContentScale.Fit
+        )
+
+        // Зелёная галочка в правом верхнем углу.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 12.dp, end = 20.dp)
+                .size(52.dp)
+                .background(
+                    color = Color(0xFF55C987),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "✓",
+                color = Color.White,
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // Карточка с результатом выполнения.
+        Card(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                // Поднимаем карточку и обе кнопки выше нижней системной панели.
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 72.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White
+            ),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 7.dp
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = taskName,
+                    color = TasksText,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(7.dp))
+
+                Text(
+                    text = "Задача выполнена!",
+                    color = TasksText,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "Теперь нужно дождаться\nподтверждения родителей ♡",
+                    color = TasksMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Button(
+                    onClick = onTasksClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = TasksPurple
+                    )
+                ) {
+                    Text(
+                        text = "К заданиям",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TaskColumn(
+    modifier: Modifier = Modifier,
     info: TaskColumnInfo,
     tasks: List<TaskResponse>,
     isParent: Boolean,
@@ -348,79 +391,47 @@ private fun TaskColumn(
     members: List<TaskAssigneeUi>
 ) {
     Column(
-        modifier = Modifier
-            .width(270.dp)
-            .background(
-                info.color.copy(alpha = 0.78f),
-                RoundedCornerShape(23.dp)
-            )
-            .border(
-                1.dp,
-                info.accent.copy(alpha = 0.22f),
-                RoundedCornerShape(23.dp)
-            )
-            .padding(10.dp)
+        modifier = modifier
+            .background(info.color.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
+            .border(1.dp, info.accent.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(4.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    info.color,
-                    RoundedCornerShape(16.dp)
-                )
-                .padding(
-                    horizontal = 13.dp,
-                    vertical = 12.dp
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .background(info.color, RoundedCornerShape(9.dp))
+                .padding(horizontal = 3.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .width(8.dp)
-                        .height(8.dp)
-                        .background(info.accent, CircleShape)
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = info.title,
-                    color = TasksText,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                )
-            }
-
-            Surface(
-                color = Color.White.copy(alpha = 0.8f),
-                shape = CircleShape
-            ) {
-                Text(
-                    text = tasks.size.toString(),
-                    color = TasksText,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(
-                        horizontal = 9.dp,
-                        vertical = 4.dp
-                    )
-                )
-            }
+            Text(
+                text = info.title,
+                color = TasksText,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            Text(
+                text = tasks.size.toString(),
+                color = info.accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp
+            )
         }
 
-        Spacer(modifier = Modifier.height(11.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         if (tasks.isEmpty()) {
             Text(
-                text = "Пока здесь пусто",
+                text = "Пока пусто",
                 color = TasksMuted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(
-                    horizontal = 9.dp,
-                    vertical = 12.dp
-                )
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 3.dp, vertical = 7.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
         } else {
             tasks.forEach { task ->
@@ -434,13 +445,11 @@ private fun TaskColumn(
                     onApprove = { onApprove(task.taskId) },
                     onReject = { onReject(task.taskId) }
                 )
-
-                Spacer(modifier = Modifier.height(11.dp))
+                Spacer(modifier = Modifier.height(5.dp))
             }
         }
     }
 }
-
 
 @Composable
 private fun TaskCard(
@@ -469,48 +478,55 @@ private fun TaskCard(
             defaultElevation = 3.dp
         )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
                 text = task.name,
                 color = TasksText,
                 fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                lineHeight = 21.sp
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
             if (!task.description.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(3.dp))
 
                 Text(
                     text = task.description,
                     color = Color(0xFF766987),
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
 
-            Spacer(modifier = Modifier.height(11.dp))
+            Spacer(modifier = Modifier.height(5.dp))
 
             Surface(
                 color = Color(0xFFFFF1C9),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(7.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StarIcon(16.dp)
-                    Spacer(Modifier.width(5.dp))
+                    StarIcon(14.dp)
+                    Spacer(Modifier.width(2.dp))
                     Text(
                         text = "${task.points} очков",
                         color = Color(0xFF936B16),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 11.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(9.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = when {
@@ -518,12 +534,14 @@ private fun TaskCard(
                     else -> "Исполнитель: ${members.firstOrNull { it.userId == task.assigneeId }?.name ?: "участник семьи"}"
                 },
                 color = TasksMuted,
-                fontSize = 12.sp
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
             when (task.status) {
                 "todo" -> {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     TaskActionButton(
                         text = "Взять задачу",
@@ -533,7 +551,7 @@ private fun TaskCard(
                 }
 
                 "in_progress" -> {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     TaskActionButton(
                         text = "Готово!",
@@ -544,7 +562,7 @@ private fun TaskCard(
 
                 "pending_approve" -> {
                     if (isParent) {
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         TaskActionButton(
                             text = "Подтвердить",
@@ -560,14 +578,17 @@ private fun TaskCard(
                             Text(
                                 text = "Вернуть в работу",
                                 color = Color(0xFFB34B65),
-                                fontSize = 13.sp
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp
                             )
                         }
                     } else {
                         Text(
                             text = "Ожидает проверки родителя",
                             color = Color(0xFFB07835),
-                            fontSize = 13.sp
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 }
@@ -577,7 +598,8 @@ private fun TaskCard(
                         text = "Выполнено!",
                         color = Color(0xFF39804C),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 12.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
             }
@@ -595,15 +617,19 @@ private fun TaskActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(13.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp),
+        contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(11.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = TasksPurple
         )
     ) {
         Text(
             text = text,
-            fontSize = 14.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -770,3 +796,4 @@ private fun CreateTaskDialog(
         }
     }
 }
+

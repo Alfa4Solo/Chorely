@@ -2,6 +2,7 @@ package com.chorly.app.data.remote
 
 import com.chorly.app.data.wishes.CreateWishRequest
 import com.chorly.app.data.wishes.WishResponse
+import com.chorly.app.data.wishes.UpdateWishRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -36,6 +37,17 @@ class WishApi @Inject constructor(
             contentType(ContentType.Application.Json)
             setBody(request)
         }
+    }
+
+    // Изменить своё желание, пока оно находится на проверке.
+    suspend fun updateWish(
+        wishId: Long,
+        request: UpdateWishRequest
+    ): WishResponse {
+        return client.patch("wishes/$wishId") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
     }
 
     // Одобрить желание (для родителя)
