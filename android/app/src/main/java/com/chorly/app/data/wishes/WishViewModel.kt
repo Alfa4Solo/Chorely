@@ -121,6 +121,57 @@ class WishViewModel @Inject constructor(
         }
     }
 
+    fun updateWish(
+        wishId: Long,
+        title: String,
+        description: String,
+        price: Int,
+        onSuccess: () -> Unit = {}
+    ) {
+        val state = _uiState.value
+        val userId = state.userId
+        val wish = state.wishes.firstOrNull { it.wishId == wishId }
+
+        if (state.isParent || userId == null || wish == null ||
+            wish.createdBy != userId ||
+            !wish.status.equals("pending", ignoreCase = true)
+        ) {
+            _uiState.value = state.copy(
+                error = "Можно редактировать только своё желание, которое ещё на проверке"
+            )
+            return
+        }
+
+        if (state.isLoading) return
+        if (title.isBlank() || price !in 1..100000) {
+            _uiState.value = state.copy(error = "Проверь название и стоимость желания")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            try {
+                wishApi.updateWish(
+                    wishId = wishId,
+                    request = UpdateWishRequest(
+                        title = title.trim(),
+                        description = description.trim().ifBlank { null },
+                        price = price
+                    )
+                )
+                loadWishesAfterAction()
+                onSuccess()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = exception.message ?: "Не удалось сохранить изменения"
+                )
+            }
+        }
+    }
+
     fun approveWish(wishId: Long) {
         performWishAction {
             wishApi.approveWish(wishId)

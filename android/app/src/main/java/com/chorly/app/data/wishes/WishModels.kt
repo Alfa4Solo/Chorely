@@ -25,3 +25,11 @@ data class WishResponse(
     val purchasedAt: String? = null,
     val fulfilledAt: String? = null
 )
+
+
+@Serializable
+data class UpdateWishRequest(
+    val title: String,
+    val description: String? = null,
+    val price: Int
+)

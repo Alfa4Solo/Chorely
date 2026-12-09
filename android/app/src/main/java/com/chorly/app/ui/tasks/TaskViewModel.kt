@@ -19,7 +19,8 @@ data class TaskUiState(
     val isActionLoading: Boolean = false,
     val tasks: List<TaskResponse> = emptyList(),
     val error: String? = null,
-    val successMessage: String? = null
+    val successMessage: String? = null,
+    val completionTaskName: String? = null
 )
 
 @HiltViewModel
@@ -71,10 +72,8 @@ class TaskViewModel @Inject constructor(
             )
 
             try {
-                // Отправляем запрос на создание задачи
                 taskApi.createTask(request)
 
-                // После успешного создания загружаем актуальный список
                 val tasks = taskApi.getTasks(request.familyGroupId)
 
                 _uiState.value = _uiState.value.copy(
@@ -94,7 +93,6 @@ class TaskViewModel @Inject constructor(
         }
     }
 
-
     // Взять задачу в работу
     fun startTask(taskId: Long) {
         performTaskAction(
@@ -107,9 +105,14 @@ class TaskViewModel @Inject constructor(
 
     // Отправить задачу на проверку
     fun completeTask(taskId: Long) {
+        val taskName = _uiState.value.tasks
+            .firstOrNull { it.taskId == taskId }
+            ?.name ?: "Задание"
+
         performTaskAction(
             taskId = taskId,
-            successText = "Задача отправлена на проверку"
+            successText = "Задача отправлена на проверку",
+            completionTaskName = taskName
         ) {
             taskApi.completeTask(taskId)
         }
@@ -139,6 +142,7 @@ class TaskViewModel @Inject constructor(
     private fun performTaskAction(
         taskId: Long,
         successText: String,
+        completionTaskName: String? = null,
         action: suspend () -> Unit
     ) {
         if (_uiState.value.isActionLoading) return
@@ -165,13 +169,14 @@ class TaskViewModel @Inject constructor(
                 // Выполняем действие на сервере
                 action()
 
-                // Получаем актуальные задачи с сервера
+                // Получаем актуальные задачи
                 val updatedTasks = taskApi.getTasks(familyGroupId)
 
                 _uiState.value = _uiState.value.copy(
                     isActionLoading = false,
                     tasks = updatedTasks,
-                    successMessage = successText
+                    successMessage = successText,
+                    completionTaskName = completionTaskName
                 )
             } catch (exception: CancellationException) {
                 throw exception
@@ -185,7 +190,14 @@ class TaskViewModel @Inject constructor(
         }
     }
 
+    // Закрыть экран успешного выполнения
+    fun clearCompletionScreen() {
+        _uiState.value = _uiState.value.copy(
+            completionTaskName = null
+        )
+    }
 
+    // Очистить сообщения
     fun clearMessages() {
         _uiState.value = _uiState.value.copy(
             error = null,
@@ -193,6 +205,7 @@ class TaskViewModel @Inject constructor(
         )
     }
 
+    // Полностью очистить состояние
     fun clearState() {
         _uiState.value = TaskUiState()
     }
