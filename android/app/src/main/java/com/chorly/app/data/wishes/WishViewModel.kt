@@ -4,6 +4,7 @@ package com.chorly.app.data.wishes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chorly.app.data.remote.AuthApi
+import com.chorly.app.data.remote.FamilyApi
 import com.chorly.app.data.remote.WishApi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -20,6 +21,7 @@ data class WishesUiState(
     val isParent: Boolean = false,
     val wishes: List<WishResponse> = emptyList(),
     val selectedGoal: WishResponse? = null,
+    val starBalance: Int = 0,
     val error: String? = null
 )
 
@@ -27,6 +29,7 @@ data class WishesUiState(
 class WishViewModel @Inject constructor(
     private val wishApi: WishApi,
     private val authApi: AuthApi,
+    private val familyApi: FamilyApi,
     private val selectedGoalStorage: SelectedGoalStorage
 ) : ViewModel() {
 
@@ -48,6 +51,12 @@ class WishViewModel @Inject constructor(
                     ?: throw IllegalStateException("Ты пока не состоишь в семье")
 
                 val wishes = wishApi.getWishes(familyId)
+                val balance = try {
+                    familyApi.getRating(familyId)
+                        .firstOrNull { it.userId == profile.userId }?.points ?: 0
+                } catch (_: Exception) {
+                    _uiState.value.starBalance
+                }
                 val savedGoalId = selectedGoalStorage.getGoal(profile.userId)
 
                 val selectedGoal = wishes.firstOrNull {
@@ -60,7 +69,8 @@ class WishViewModel @Inject constructor(
                     familyGroupId = familyId,
                     isParent = profile.role.equals("parent", ignoreCase = true),
                     wishes = wishes,
-                    selectedGoal = selectedGoal
+                    selectedGoal = selectedGoal,
+                    starBalance = balance
                 )
             } catch (exception: CancellationException) {
                 throw exception
@@ -184,6 +194,58 @@ class WishViewModel @Inject constructor(
         }
     }
 
+    fun buyWish(wishId: Long, onSuccess: () -> Unit = {}) {
+        val state = _uiState.value
+        val userId = state.userId
+        val wish = state.wishes.firstOrNull { it.wishId == wishId }
+
+        if (state.isParent || userId == null || wish == null || wish.createdBy != userId ||
+            !wish.status.equals("approved", ignoreCase = true)
+        ) {
+            _uiState.value = state.copy(error = "Купить можно только своё одобренное желание")
+            return
+        }
+        if (state.isLoading) return
+        if (state.starBalance < wish.price) {
+            _uiState.value = state.copy(
+                error = "Не хватает ${wish.price - state.starBalance} звёзд для покупки"
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            try {
+                val purchasedWish = wishApi.buyWish(wishId)
+                val current = _uiState.value
+                _uiState.value = current.copy(
+                    isLoading = false,
+                    wishes = current.wishes.map { item ->
+                        if (item.wishId == wishId) purchasedWish else item
+                    },
+                    selectedGoal = if (current.selectedGoal?.wishId == wishId) null else current.selectedGoal,
+                    starBalance = (current.starBalance - wish.price).coerceAtLeast(0),
+                    error = null
+                )
+                // Сервер уже подтвердил покупку. Обновляем данные, но не отменяем успех,
+                // если последующее обновление рейтинга временно недоступно.
+                try {
+                    loadWishesAfterAction()
+                } catch (_: Exception) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+                onSuccess()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = exception.message ?: "Не удалось купить желание"
+                )
+            }
+        }
+    }
+
     fun selectGoal(wishId: Long, onSelected: () -> Unit = {}) {
         val state = _uiState.value
         val userId = state.userId ?: return
@@ -260,6 +322,13 @@ class WishViewModel @Inject constructor(
         val familyId = _uiState.value.familyGroupId ?: return
         val wishes = wishApi.getWishes(familyId)
         val userId = _uiState.value.userId
+        val balance = try {
+            userId?.let { id ->
+                familyApi.getRating(familyId).firstOrNull { it.userId == id }?.points
+            } ?: _uiState.value.starBalance
+        } catch (_: Exception) {
+            _uiState.value.starBalance
+        }
 
         val savedGoalId = userId?.let {
             selectedGoalStorage.getGoal(it)
@@ -274,6 +343,7 @@ class WishViewModel @Inject constructor(
             isLoading = false,
             wishes = wishes,
             selectedGoal = selectedGoal,
+            starBalance = balance,
             error = null
         )
     }

@@ -86,6 +86,7 @@ import com.chorly.app.ui.wishes.WishApprovalScreen
 import com.chorly.app.ui.wishes.WishApprovalUi
 import com.chorly.app.ui.wishes.MyGoalScreen
 import com.chorly.app.ui.wishes.ChooseGoalScreen
+import com.chorly.app.ui.wishes.WishPurchaseScreen
 import com.chorly.app.ui.wishes.WishUi
 
 @Composable
@@ -119,6 +120,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
     var wishToEdit by remember {
         mutableStateOf<WishUi?>(null)
     }
+    var wishToPurchase by remember { mutableStateOf<WishUi?>(null) }
+    var wishPurchaseCompleted by rememberSaveable { mutableStateOf(false) }
     var showExistingFamilyDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -977,7 +980,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     } else null
                 )
             }
-            val personalBalance = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0
+            val personalBalance = wishesState.starBalance
 
             if (wishesState.isLoading && wishesState.userId == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -997,6 +1000,13 @@ fun AppNavHost(authCompleted: Boolean = false) {
                                 if (!wishesState.isParent) {
                                     wishToEdit = null
                                     navController.navigate(AppRoutes.ADD_WISH)
+                                }
+                            },
+                            onBuyWish = { wish ->
+                                if (!wishesState.isParent && wish.status.equals("Одобрено", ignoreCase = true)) {
+                                    wishToPurchase = wish
+                                    wishPurchaseCompleted = false
+                                    navController.navigate(AppRoutes.WISH_PURCHASE)
                                 }
                             },
                             onEditWish = { wish ->
@@ -1114,9 +1124,15 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 goalTitle = goal?.title,
                 goalDescription = goal?.description.orEmpty(),
                 requiredStars = goal?.price ?: 0,
-                currentStars = createdRatings.firstOrNull { it.userId == currentUserId }?.points ?: 0,
+                currentStars = wishesState.starBalance,
                 onChooseWish = { navController.navigate("choose_goal") },
-                onRequestReward = { /* Покупка желания подключается отдельным endpoint. */ },
+                onRequestReward = {
+                    goal?.let { selectedWish ->
+                        wishToPurchase = selectedWish.toWishUi()
+                        wishPurchaseCompleted = false
+                        navController.navigate(AppRoutes.WISH_PURCHASE)
+                    }
+                },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -1141,6 +1157,36 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 },
                 onBackClick = { navController.popBackStack() }
             )
+        }
+
+        // Подтверждение и результат покупки желания за личные звёзды.
+        composable(AppRoutes.WISH_PURCHASE) {
+            LaunchedEffect(Unit) { wishesViewModel.loadWishes() }
+            val wish = wishToPurchase
+            if (wish == null) {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            } else {
+                val latestWish = wishesState.wishes.firstOrNull { it.wishId == wish.id }
+                WishPurchaseScreen(
+                    wish = latestWish?.toWishUi() ?: wish,
+                    starBalance = wishesState.starBalance,
+                    isLoading = wishesState.isLoading,
+                    errorMessage = wishesState.error,
+                    isPurchased = wishPurchaseCompleted,
+                    onConfirmPurchase = {
+                        wishesViewModel.buyWish(wish.id) { wishPurchaseCompleted = true }
+                    },
+                    onBackClick = {
+                        if (wishPurchaseCompleted) {
+                            wishToPurchase = null
+                            wishPurchaseCompleted = false
+                            navController.popBackStack(AppRoutes.WISHES, false)
+                        } else {
+                            navController.popBackStack()
+                        }
+                    }
+                )
+            }
         }
 
         // Настройки

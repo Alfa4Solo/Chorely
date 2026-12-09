@@ -41,6 +41,7 @@ fun WishesScreen(
     onAddWish: () -> Unit = {},
     onWishClick: (Long) -> Unit = {},
     onEditWish: (WishUi) -> Unit = {},
+    onBuyWish: (WishUi) -> Unit = {},
     onOpenGoal: () -> Unit = {},
     onOpenApproval: () -> Unit = {},
     pendingApprovalCount: Int = 0,
@@ -275,6 +276,8 @@ fun WishesScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     rowWishes.forEach { wish ->
+                        val isApproved = wish.status.trim().equals("approved", ignoreCase = true) ||
+                                wish.status.trim().equals("одобрено", ignoreCase = true)
                         Card(
                             modifier = Modifier
                                 .weight(1f)
@@ -317,9 +320,6 @@ fun WishesScreen(
                                     }
 
                                     Spacer(Modifier.weight(1f))
-
-                                    val isApproved = wish.status.trim().equals("approved", ignoreCase = true) ||
-                                            wish.status.trim().equals("одобрено", ignoreCase = true)
 
                                     if (!isParent && !isApproved) {
                                         IconButton(
@@ -384,15 +384,28 @@ fun WishesScreen(
                                 Text(
                                     text = when (wish.status.lowercase()) {
                                         "pending" -> "На проверке"
-                                        "approved" -> "Одобрено"
+                                        "approved", "одобрено" -> "Одобрено"
                                         "rejected" -> "Отклонено"
-                                        "purchased" -> "Получено"
-                                        "fulfilled" -> "Исполнено"
+                                        "purchased", "куплено" -> "Куплено"
+                                        "fulfilled", "исполнено" -> "Исполнено"
                                         else -> wish.status
                                     },
                                     color = WishMuted,
                                     fontSize = 11.sp
                                 )
+
+                                if (!isParent && isApproved) {
+                                    Spacer(Modifier.height(9.dp))
+                                    Button(
+                                        onClick = { onBuyWish(wish) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 7.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = WishPurple)
+                                    ) {
+                                        Text("Купить", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
                             }
                         }
                     }
