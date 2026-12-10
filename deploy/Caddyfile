@@ -5,6 +5,11 @@
 		reverse_proxy swagger-ui:8080
 	}
 
+	handle_path /privacy-policy* {
+		root * /srv/site/privacy-policy
+		file_server
+	}
+
 	handle {
 		reverse_proxy app:8080
 	}
