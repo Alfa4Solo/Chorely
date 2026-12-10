@@ -203,6 +203,29 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+    delete:
+      operationId: deleteUserAccount
+      summary: Удаление аккаунта текущего пользователя (152-ФЗ / требование RuStore)
+      description: |
+        Персональные данные (email, имя, привязка к семье) анонимизируются, сессии и
+        refresh-токены удаляются. Контент семейной группы сохраняется у семьи.
+        Если пользователь — владелец семейной группы, удаление невозможно: сначала
+        нужно передать права владельца или удалить семью.
+      tags:
+        - User
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Аккаунт удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Пользователь является владельцем семейной группы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /families:
     post:
       operationId: createFamily

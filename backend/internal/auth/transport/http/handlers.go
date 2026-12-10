@@ -235,6 +235,34 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, userResponseFromModel(user))
 }
 
+func (h *Handler) DeleteMe(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Требуется авторизация")
+		return
+	}
+
+	err := h.service.DeleteAccount(r.Context(), userID)
+	if errors.Is(err, auth.ErrUserNotFound) {
+		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Пользователь не найден")
+		return
+	}
+	if errors.Is(err, auth.ErrUserIsFamilyOwner) {
+		h.writeError(w, r, http.StatusConflict, "FAMILY_OWNER", "Вы владелец семьи. Сначала передайте права владельца или удалите семью")
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "delete account failed",
+			"request_id", middleware.RequestID(r.Context()),
+			"error", err,
+		)
+		h.writeError(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Не удалось удалить аккаунт")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 type userResponse struct {
 	UserID          int64     `json:"userId"`
 	Email           string    `json:"email"`

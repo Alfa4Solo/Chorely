@@ -153,6 +153,47 @@ func (r *AuthRepository) RevokeSession(ctx context.Context, refreshTokenHash str
 	return nil
 }
 
+func (r *AuthRepository) DeleteUser(ctx context.Context, userID int64) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin account deletion transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var email string
+	if err := tx.QueryRowContext(ctx, `SELECT email FROM users WHERE user_id = $1 FOR UPDATE`, userID).Scan(&email); errors.Is(err, sql.ErrNoRows) {
+		return auth.ErrUserNotFound
+	} else if err != nil {
+		return fmt.Errorf("load user for deletion: %w", err)
+	}
+
+	var ownedGroups int
+	if err := tx.QueryRowContext(ctx, CountOwnedFamilyGroups, userID).Scan(&ownedGroups); err != nil {
+		return fmt.Errorf("check owned family groups: %w", err)
+	}
+	if ownedGroups > 0 {
+		return auth.ErrUserIsFamilyOwner
+	}
+
+	if _, err := tx.ExecContext(ctx, DeleteMagicLinksByEmail, email); err != nil {
+		return fmt.Errorf("delete magic links: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, DeleteAuthSessionsByUser, userID); err != nil {
+		return fmt.Errorf("delete auth sessions: %w", err)
+	}
+
+	anonymizedEmail := fmt.Sprintf("deleted-%d@deleted.invalid", userID)
+	var deletedUserID int64
+	if err := tx.QueryRowContext(ctx, AnonymizeUser, userID, anonymizedEmail).Scan(&deletedUserID); err != nil {
+		return fmt.Errorf("anonymize user: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit account deletion transaction: %w", err)
+	}
+	return nil
+}
+
 func (r *AuthRepository) UpdateProfile(ctx context.Context, userID int64, name, roleDisplayName *string, updateRoleDisplayName bool) (*models.User, error) {
 	var updatedUserID int64
 	err := r.db.QueryRowContext(ctx, UpdateUserProfile, userID, name, updateRoleDisplayName, roleDisplayName).Scan(&updatedUserID)

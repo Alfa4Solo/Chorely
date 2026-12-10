@@ -23,6 +23,8 @@ type fakeRepository struct {
 	rotateCallCount   int
 	createSessionErr  error
 	createSessionCall int
+	deletedUserID     int64
+	deleteErr         error
 }
 
 func (r *fakeRepository) CreateMagicLink(context.Context, string, string, time.Time) error {
@@ -62,6 +64,11 @@ func (r *fakeRepository) RotateSession(_ context.Context, oldHash, newHash strin
 func (r *fakeRepository) RevokeSession(_ context.Context, tokenHash string, _ time.Time) error {
 	r.revokedTokenHash = tokenHash
 	return nil
+}
+
+func (r *fakeRepository) DeleteUser(_ context.Context, userID int64) error {
+	r.deletedUserID = userID
+	return r.deleteErr
 }
 
 type fakeMailer struct{}
@@ -174,4 +181,26 @@ func validTestToken(seed byte) string {
 		raw[i] = seed
 	}
 	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func TestDeleteAccountDelegatesToRepository(t *testing.T) {
+	repository := &fakeRepository{}
+	service := newTestService(t, repository)
+
+	if err := service.DeleteAccount(context.Background(), 42); err != nil {
+		t.Fatalf("delete account: %v", err)
+	}
+	if repository.deletedUserID != 42 {
+		t.Fatalf("expected repository DeleteUser called with userID 42, got %d", repository.deletedUserID)
+	}
+}
+
+func TestDeleteAccountPropagatesFamilyOwnerError(t *testing.T) {
+	repository := &fakeRepository{deleteErr: auth.ErrUserIsFamilyOwner}
+	service := newTestService(t, repository)
+
+	err := service.DeleteAccount(context.Background(), 42)
+	if !errors.Is(err, auth.ErrUserIsFamilyOwner) {
+		t.Fatalf("expected ErrUserIsFamilyOwner, got %v", err)
+	}
 }

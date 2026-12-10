@@ -64,4 +64,28 @@ const (
 		  AND rt.token_hash = $1
 		  AND s.revoked_at IS NULL
 	`
+	CountOwnedFamilyGroups = `
+		SELECT COUNT(*)
+		FROM family_groups
+		WHERE owner_user_id = $1
+	`
+	DeleteMagicLinksByEmail = `
+		DELETE FROM magic_links
+		WHERE email = $1
+	`
+	DeleteAuthSessionsByUser = `
+		DELETE FROM auth_sessions
+		WHERE user_id = $1
+	`
+	AnonymizeUser = `
+		UPDATE users
+		SET email = $2,
+		    email_verified = FALSE,
+		    name = '',
+		    role_display_name = NULL,
+		    family_group_id = NULL,
+		    family_joined_at = NULL
+		WHERE user_id = $1
+		RETURNING user_id
+	`
 )
