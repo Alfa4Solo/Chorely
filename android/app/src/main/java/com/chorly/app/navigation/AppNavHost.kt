@@ -296,7 +296,12 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 isLoading = uiState.isLoading,
                 error = uiState.error,
                 onPrivacyPolicy = {
-                    navController.navigate(AppRoutes.PRIVACY_POLICY)
+                    val privacyUrl = "https://chorly-app.shkillers.ru/privacy-policy".toUri()
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "Не удалось открыть браузер", Toast.LENGTH_SHORT).show()
+                    }
                 }
             )
         }
@@ -321,18 +326,13 @@ fun AppNavHost(authCompleted: Boolean = false) {
             CheckMailScreen(
                 email = enteredEmail,
                 onOpenMail = {
-                    val emailIntent = Intent(
-                        Intent.ACTION_SENDTO,
-                        "mailto:".toUri()
+                    val emailIntent = Intent.makeMainSelectorActivity(
+                        Intent.ACTION_MAIN,
+                        Intent.CATEGORY_APP_EMAIL
                     )
 
                     try {
-                        context.startActivity(
-                            Intent.createChooser(
-                                emailIntent,
-                                "Выберите почтовое приложение"
-                            )
-                        )
+                        context.startActivity(emailIntent)
                     } catch (_: ActivityNotFoundException) {
                         Toast.makeText(
                             context,
@@ -344,9 +344,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 onChangeEmail = {
                     authViewModel.resetState()
                     navController.popBackStack()
-                },
-                onTestContinue = {
-                    navController.navigate(AppRoutes.NAME)
                 }
             )
         }

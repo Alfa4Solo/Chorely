@@ -1,6 +1,7 @@
 
 package com.chorly.app.ui.auth
 
+import android.util.Patterns
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,18 +12,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,9 +45,12 @@ fun EmailScreen(
     error: String? = null,
     onPrivacyPolicy: () -> Unit = {}
 ) {
-    var email by remember {
+    var email by rememberSaveable {
         mutableStateOf("")
     }
+    var privacyAccepted by rememberSaveable { mutableStateOf(false) }
+    val trimmedEmail = email.trim()
+    val canContinue = privacyAccepted && Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() && !isLoading
 
     Column(
         modifier = Modifier
@@ -126,23 +133,41 @@ fun EmailScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(
+                checked = privacyAccepted,
+                onCheckedChange = { privacyAccepted = it },
+                modifier = Modifier.semantics {
+                    contentDescription = "Согласие с политикой конфиденциальности"
+                }
+            )
+            Column {
+                Text(
+                    text = "Политика конфиденциальности",
+                    modifier = Modifier.clickable(onClick = onPrivacyPolicy).padding(vertical = 8.dp),
+                    color = ChorlyMuted,
+                    textDecoration = TextDecoration.Underline
+                )
+            }
+        }
+
         Button(
             onClick = {
-                onGetLink(email.trim())
+                if (canContinue) onGetLink(trimmedEmail)
             },
-            enabled = email.isNotBlank() && !isLoading,
+            enabled = canContinue,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(62.dp),
             shape = RoundedCornerShape(32.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ChorlyPurple,
-                disabledContainerColor = ChorlyPurple.copy(alpha = 0.65f),
+                disabledContainerColor = Color(0xFF757575),
                 disabledContentColor = Color.White
             )
         ) {
             Text(
-                text = if (isLoading) "Отправляем..." else "Получить ссылку",
+                text = if (isLoading) "Отправляем..." else "Далее",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White
@@ -157,23 +182,6 @@ fun EmailScreen(
                 fontSize = 13.sp
             )
         }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Text(
-            text = "Продолжая, вы соглашаетесь\nс политикой конфиденциальности",
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    onPrivacyPolicy()
-                }
-                .padding(vertical = 8.dp),
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = ChorlyMuted,
-            textAlign = TextAlign.Center,
-            textDecoration = TextDecoration.Underline
-        )
 
         Spacer(modifier = Modifier.height(16.dp))
     }
