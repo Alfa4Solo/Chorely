@@ -326,18 +326,13 @@ fun AppNavHost(authCompleted: Boolean = false) {
             CheckMailScreen(
                 email = enteredEmail,
                 onOpenMail = {
-                    val emailIntent = Intent(
-                        Intent.ACTION_SENDTO,
-                        "mailto:".toUri()
+                    val emailIntent = Intent.makeMainSelectorActivity(
+                        Intent.ACTION_MAIN,
+                        Intent.CATEGORY_APP_EMAIL
                     )
 
                     try {
-                        context.startActivity(
-                            Intent.createChooser(
-                                emailIntent,
-                                "Выберите почтовое приложение"
-                            )
-                        )
+                        context.startActivity(emailIntent)
                     } catch (_: ActivityNotFoundException) {
                         Toast.makeText(
                             context,
