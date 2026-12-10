@@ -344,9 +344,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 onChangeEmail = {
                     authViewModel.resetState()
                     navController.popBackStack()
-                },
-                onTestContinue = {
-                    navController.navigate(AppRoutes.NAME)
                 }
             )
         }

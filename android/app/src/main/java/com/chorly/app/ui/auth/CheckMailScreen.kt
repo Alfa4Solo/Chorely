@@ -36,8 +36,7 @@ fun CheckMailScreen(
     email: String,
     onOpenMail: () -> Unit = {},
     onResend: () -> Unit = {},
-    onChangeEmail: () -> Unit = {},
-    onTestContinue: () -> Unit = {}
+    onChangeEmail: () -> Unit = {}
 ) {
     var secondsLeft by remember {
         mutableIntStateOf(45)
@@ -222,19 +221,6 @@ fun CheckMailScreen(
             Text(
                 text = "Изменить email",
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MailPurple
-            )
-        }
-
-        // ВРЕМЕННАЯ КНОПКА ДЛЯ ТЕСТИРОВАНИЯ
-        TextButton(
-            onClick = onTestContinue,
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            Text(
-                text = "Пропустить (ТЕСТ)",
-                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MailPurple
             )
