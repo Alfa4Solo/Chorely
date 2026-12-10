@@ -296,7 +296,12 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 isLoading = uiState.isLoading,
                 error = uiState.error,
                 onPrivacyPolicy = {
-                    navController.navigate(AppRoutes.PRIVACY_POLICY)
+                    val privacyUrl = "https://chorly-app.shkillers.ru/privacy-policy".toUri()
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "Не удалось открыть браузер", Toast.LENGTH_SHORT).show()
+                    }
                 }
             )
         }
