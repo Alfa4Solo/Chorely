@@ -121,7 +121,13 @@ class FamilyApi @Inject constructor(
         val responseText = response.bodyAsText()
         val error = runCatching { FamilyJson.decodeFromString<FamilyApiError>(responseText) }
             .getOrNull()
-        throw FamilyApiException(error?.code, error?.message ?: "Не удалось выполнить действие с семьёй")
+        val status = response.status.value
+        val fallback = when (response.status) {
+            HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotFound ->
+                "Действие недоступно на этой версии сервера (HTTP $status)."
+            else -> "Не удалось выполнить действие с семьёй (HTTP $status)."
+        }
+        throw FamilyApiException(error?.code, error?.message?.takeIf { it.isNotBlank() } ?: fallback)
     }
 
     suspend fun getRating(

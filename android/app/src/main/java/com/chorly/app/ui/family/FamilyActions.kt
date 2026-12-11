@@ -1,15 +1,20 @@
 package com.chorly.app.ui.family
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -22,7 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 private enum class FamilyAction { Leave, Delete }
@@ -56,12 +63,29 @@ fun FamilyActions(
     }
     var successorUserId by remember(action) { mutableStateOf<Long?>(null) }
 
-    TextButton(onClick = { action = FamilyAction.Leave }, enabled = !state.isLoading) {
-        Text("Выйти из семьи")
+    val purple = Color(0xFF6840C8)
+    val destructive = Color(0xFFE34D5B)
+    val buttonShape = RoundedCornerShape(18.dp)
+
+    OutlinedButton(
+        onClick = { action = FamilyAction.Leave },
+        enabled = !state.isLoading,
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 54.dp),
+        shape = buttonShape,
+        border = BorderStroke(1.dp, purple.copy(alpha = if (state.isLoading) 0.35f else 1f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = purple)
+    ) {
+        Text("Выйти из семьи", fontWeight = FontWeight.SemiBold)
     }
     if (isOwner) {
-        TextButton(onClick = { action = FamilyAction.Delete }, enabled = !state.isLoading) {
-            Text("Удалить семью", color = MaterialTheme.colorScheme.error)
+        Button(
+            onClick = { action = FamilyAction.Delete },
+            enabled = !state.isLoading,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 54.dp),
+            shape = buttonShape,
+            colors = ButtonDefaults.buttonColors(containerColor = destructive, contentColor = Color.White)
+        ) {
+            Text("Удалить семью", fontWeight = FontWeight.SemiBold)
         }
     }
 
