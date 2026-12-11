@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -22,7 +23,11 @@ import (
 	"chorly/m/internal/middleware"
 	pointsRepo "chorly/m/internal/points/repository"
 	taskRepo "chorly/m/internal/task/repository"
+	taskService "chorly/m/internal/task/service"
+	taskHTTP "chorly/m/internal/task/transport/http"
 	wishRepo "chorly/m/internal/wish/repository"
+	wishService "chorly/m/internal/wish/service"
+	wishHTTP "chorly/m/internal/wish/transport/http"
 	_ "github.com/lib/pq"
 )
 
@@ -98,6 +103,18 @@ func TestAccountDeletionPostgres(t *testing.T) {
 	router := http.NewServeMux()
 	requireAuth := middleware.RequireAuth([]byte(secret), authRepository.UserExists)
 	MapAuthRoutes(router, NewHandler(service, nil), requireAuth, false)
+	tasksRepository := taskRepo.NewTaskRepository(db)
+	tasksService, err := taskService.NewService(tasksRepository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskHTTP.MapTaskRoutes(router, taskHTTP.NewHandler(tasksService, nil), requireAuth)
+	wishesRepository := wishRepo.NewWishRepository(db)
+	wishesService, err := wishService.NewService(wishesRepository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wishHTTP.MapWishRoutes(router, wishHTTP.NewHandler(wishesService, nil), requireAuth)
 	router.Handle("GET /protected", requireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})))
@@ -109,7 +126,7 @@ func TestAccountDeletionPostgres(t *testing.T) {
 		}
 		return jwt
 	}
-	request := func(method, path, jwt string, status int, code string) {
+	request := func(method, path, jwt string, status int, code string) []byte {
 		t.Helper()
 		req := httptest.NewRequest(method, path, nil)
 		req.Header.Set("Authorization", "Bearer "+jwt)
@@ -118,6 +135,7 @@ func TestAccountDeletionPostgres(t *testing.T) {
 		if response.Code != status || code != "" && !strings.Contains(response.Body.String(), code) {
 			t.Fatalf("%s %s: got %d %q, want %d %s", method, path, response.Code, response.Body, status, code)
 		}
+		return response.Body.Bytes()
 	}
 
 	owner := readID("INSERT INTO users (email, email_verified) VALUES ('owner@example.test', true) RETURNING user_id")
@@ -194,7 +212,7 @@ func TestAccountDeletionPostgres(t *testing.T) {
 		t.Fatalf("deleted account's refresh token was not rejected: %v", err)
 	}
 
-	tasks, err := taskRepo.NewTaskRepository(db).ListTasks(ctx, successor, group.ID)
+	tasks, err := tasksRepository.ListTasks(ctx, successor, group.ID)
 	if err != nil || len(tasks) != 2 {
 		t.Fatalf("read preserved tasks: %v %v", tasks, err)
 	}
@@ -206,9 +224,28 @@ func TestAccountDeletionPostgres(t *testing.T) {
 			t.Fatalf("unexpected task status: %+v", task)
 		}
 	}
-	wishes, err := wishRepo.NewWishRepository(db).ListWishes(ctx, successor, group.ID)
+	wishes, err := wishesRepository.ListWishes(ctx, successor, group.ID)
 	if err != nil || len(wishes) != 1 || wishes[0].CreatedBy != nil || wishes[0].ApprovedBy != nil {
 		t.Fatalf("read preserved wish: %v %v", wishes, err)
+	}
+	for _, response := range []struct {
+		endpoint    string
+		authorField string
+		wantRows    int
+	}{
+		{"/api/tasks", "creatorId", 2},
+		{"/api/wishes", "createdBy", 1},
+	} {
+		body := request("GET", fmt.Sprintf("%s?family_id=%d", response.endpoint, group.ID), successorJWT, 200, "")
+		var rows []map[string]json.RawMessage
+		if err := json.Unmarshal(body, &rows); err != nil || len(rows) != response.wantRows {
+			t.Fatalf("read %s: %v, %s", response.endpoint, err, body)
+		}
+		for _, row := range rows {
+			if string(row[response.authorField]) != "0" {
+				t.Fatalf("%s must expose a numeric zero for a removed author: %s", response.endpoint, row[response.authorField])
+			}
+		}
 	}
 	history, err := pointsRepo.NewPointsRepository(db).GetHistory(ctx, successor, group.ID)
 	if err != nil || len(history) != 1 || history[0].AssigneeID != nil || history[0].Points != 10 {

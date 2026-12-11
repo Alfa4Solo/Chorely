@@ -44,13 +44,13 @@ class AuthApiAccountDeletionTest {
     }
 
     @Test
-    fun retainedFamilyContentDecodesWithoutAnAuthor() {
+    fun retainedFamilyContentDecodesZeroAsNoAuthor() {
         val task = Json.decodeFromString<TaskResponse>(
-            """{"taskId":1,"familyGroupId":2,"creatorId":null,"assigneeId":null,
+            """{"taskId":1,"familyGroupId":2,"creatorId":0,"assigneeId":null,
                 "name":"Done","status":"done","points":10,"createdAt":"2026-12-11","updatedAt":"2026-12-11"}"""
         )
         val wish = Json.decodeFromString<WishResponse>(
-            """{"wishId":1,"familyGroupId":2,"createdBy":null,"title":"Wish",
+            """{"wishId":1,"familyGroupId":2,"createdBy":0,"title":"Wish",
                 "price":5,"status":"purchased","createdAt":"2026-12-11"}"""
         )
         assertNull(task.creatorId)
@@ -58,6 +58,20 @@ class AuthApiAccountDeletionTest {
         assertNull(wish.createdBy)
         assertEquals(10, task.points)
         assertEquals(5, wish.price)
+    }
+
+    @Test
+    fun retainedFamilyContentKeepsPositiveAuthorIds() {
+        val task = Json.decodeFromString<TaskResponse>(
+            """{"taskId":1,"familyGroupId":2,"creatorId":42,
+                "name":"Done","status":"done","points":10,"createdAt":"2026-12-11","updatedAt":"2026-12-11"}"""
+        )
+        val wish = Json.decodeFromString<WishResponse>(
+            """{"wishId":1,"familyGroupId":2,"createdBy":42,"title":"Wish",
+                "price":5,"status":"purchased","createdAt":"2026-12-11"}"""
+        )
+        assertEquals(42L, task.creatorId)
+        assertEquals(42L, wish.createdBy)
     }
 
     private fun testClient(

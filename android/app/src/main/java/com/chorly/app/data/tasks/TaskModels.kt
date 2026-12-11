@@ -1,6 +1,7 @@
 
 package com.chorly.app.data.tasks
 
+import com.chorly.app.data.remote.NullableAuthorIdSerializer
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -17,6 +18,7 @@ data class CreateTaskRequest(
 data class TaskResponse(
     val taskId: Long,
     val familyGroupId: Long,
+    @Serializable(with = NullableAuthorIdSerializer::class)
     val creatorId: Long?,
     val assigneeId: Long? = null,
     val name: String,

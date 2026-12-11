@@ -1561,7 +1561,8 @@ components:
         creatorId:
           type: integer
           format: int64
-          nullable: true
+          minimum: 0
+          description: ID автора. Значение 0 означает, что автор отвязан от записи.
         assigneeId:
           type: integer
           format: int64
@@ -1666,7 +1667,8 @@ components:
         createdBy:
           type: integer
           format: int64
-          nullable: true
+          minimum: 0
+          description: ID автора. Значение 0 означает, что автор отвязан от записи.
         title:
           type: string
         description:

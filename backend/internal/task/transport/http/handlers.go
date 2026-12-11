@@ -227,7 +227,7 @@ func (h *Handler) taskAction(w http.ResponseWriter, r *http.Request, action func
 type taskResponse struct {
 	TaskID        int64     `json:"taskId"`
 	FamilyGroupID int64     `json:"familyGroupId"`
-	CreatorID     *int64    `json:"creatorId"`
+	CreatorID     int64     `json:"creatorId"`
 	AssigneeID    *int64    `json:"assigneeId"`
 	Name          string    `json:"name"`
 	Description   *string   `json:"description"`
@@ -239,6 +239,11 @@ type taskResponse struct {
 }
 
 func taskResponseFromModel(item *models.Task) taskResponse {
+	// Older Android builds require a number. Zero does not identify a user.
+	var creatorID int64
+	if item.CreatorID != nil {
+		creatorID = *item.CreatorID
+	}
 	var dueAt *string
 	if item.DueAt != nil {
 		value := item.DueAt.Format(dateLayout)
@@ -247,7 +252,7 @@ func taskResponseFromModel(item *models.Task) taskResponse {
 	return taskResponse{
 		TaskID:        item.ID,
 		FamilyGroupID: item.FamilyGroupID,
-		CreatorID:     item.CreatorID,
+		CreatorID:     creatorID,
 		AssigneeID:    item.AssigneeID,
 		Name:          item.TaskName,
 		Description:   item.Description,

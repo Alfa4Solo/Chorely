@@ -1,6 +1,7 @@
 
 package com.chorly.app.data.wishes
 
+import com.chorly.app.data.remote.NullableAuthorIdSerializer
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -15,6 +16,7 @@ data class CreateWishRequest(
 data class WishResponse(
     val wishId: Long,
     val familyGroupId: Long,
+    @Serializable(with = NullableAuthorIdSerializer::class)
     val createdBy: Long?,
     val title: String,
     val description: String? = null,
