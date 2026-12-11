@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +92,7 @@ private val taskColumns = listOf(
 fun TasksScreen(
     familyGroupId: Long,
     isParent: Boolean,
+    currentUserId: Long,
     viewModel: TaskViewModel,
     members: List<TaskAssigneeUi> = emptyList(),
     onFamilyClick: () -> Unit,
@@ -99,6 +101,7 @@ fun TasksScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<TaskResponse?>(null) }
 
     LaunchedEffect(familyGroupId) {
         viewModel.loadTasks(familyGroupId)
@@ -196,11 +199,13 @@ fun TasksScreen(
                                 info = column,
                                 tasks = uiState.tasks.filter { it.status == column.status },
                                 isParent = isParent,
+                                currentUserId = currentUserId,
                                 isActionLoading = uiState.isActionLoading,
                                 onStart = viewModel::startTask,
                                 onComplete = viewModel::completeTask,
                                 onApprove = viewModel::approveTask,
                                 onReject = viewModel::rejectTask,
+                                onEdit = { editingTask = it },
                                 members = members
                             )
                         }
@@ -250,16 +255,47 @@ fun TasksScreen(
     }
 
     if (showCreateDialog) {
-        CreateTaskDialog(
-            familyGroupId = familyGroupId,
+        TaskFormDialog(
             members = members,
             isLoading = uiState.isActionLoading,
+            initial = null,
             onDismiss = {
                 showCreateDialog = false
             },
-            onCreate = { request ->
-                viewModel.createTask(request)
+            onSubmit = { name, description, points, assigneeId, dueAt ->
+                viewModel.createTask(
+                    CreateTaskRequest(
+                        familyGroupId = familyGroupId,
+                        name = name,
+                        points = points,
+                        assigneeId = assigneeId,
+                        description = description,
+                        dueAt = dueAt
+                    )
+                )
                 showCreateDialog = false
+            }
+        )
+    }
+
+    editingTask?.let { task ->
+        TaskFormDialog(
+            members = members,
+            isLoading = uiState.isActionLoading,
+            initial = task,
+            onDismiss = {
+                editingTask = null
+            },
+            onSubmit = { name, description, points, assigneeId, dueAt ->
+                viewModel.updateTask(
+                    taskId = task.taskId,
+                    name = name,
+                    description = description,
+                    points = points,
+                    assigneeId = assigneeId,
+                    dueAt = dueAt
+                )
+                editingTask = null
             }
         )
     }
@@ -383,11 +419,13 @@ private fun TaskColumn(
     info: TaskColumnInfo,
     tasks: List<TaskResponse>,
     isParent: Boolean,
+    currentUserId: Long,
     isActionLoading: Boolean,
     onStart: (Long) -> Unit,
     onComplete: (Long) -> Unit,
     onApprove: (Long) -> Unit,
     onReject: (Long) -> Unit,
+    onEdit: (TaskResponse) -> Unit,
     members: List<TaskAssigneeUi>
 ) {
     Column(
@@ -439,11 +477,13 @@ private fun TaskColumn(
                     task = task,
                     members = members,
                     isParent = isParent,
+                    currentUserId = currentUserId,
                     isActionLoading = isActionLoading,
                     onStart = { onStart(task.taskId) },
                     onComplete = { onComplete(task.taskId) },
                     onApprove = { onApprove(task.taskId) },
-                    onReject = { onReject(task.taskId) }
+                    onReject = { onReject(task.taskId) },
+                    onEdit = { onEdit(task) }
                 )
                 Spacer(modifier = Modifier.height(5.dp))
             }
@@ -456,12 +496,17 @@ private fun TaskCard(
     task: TaskResponse,
     members: List<TaskAssigneeUi>,
     isParent: Boolean,
+    currentUserId: Long,
     isActionLoading: Boolean,
     onStart: () -> Unit,
     onComplete: () -> Unit,
     onApprove: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    onEdit: () -> Unit
 ) {
+    val isMine = task.assigneeId == currentUserId
+    // Редактировать могут родитель или автор задачи; завершённые не трогаем.
+    val canEdit = (isParent || task.creatorId == currentUserId) && task.status != "done"
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -542,23 +587,29 @@ private fun TaskCard(
 
             when (task.status) {
                 "todo" -> {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    // «Взять задачу» только если задача свободна или уже назначена на меня.
+                    if (task.assigneeId == null || isMine) {
+                        Spacer(modifier = Modifier.height(4.dp))
 
-                    TaskActionButton(
-                        text = "Взять задачу",
-                        enabled = !isActionLoading,
-                        onClick = onStart
-                    )
+                        TaskActionButton(
+                            text = "Взять задачу",
+                            enabled = !isActionLoading,
+                            onClick = onStart
+                        )
+                    }
                 }
 
                 "in_progress" -> {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    // «Готово!» может нажать только исполнитель задачи.
+                    if (isMine) {
+                        Spacer(modifier = Modifier.height(4.dp))
 
-                    TaskActionButton(
-                        text = "Готово!",
-                        enabled = !isActionLoading,
-                        onClick = onComplete
-                    )
+                        TaskActionButton(
+                            text = "Готово!",
+                            enabled = !isActionLoading,
+                            onClick = onComplete
+                        )
+                    }
                 }
 
                 "pending_approve" -> {
@@ -604,6 +655,21 @@ private fun TaskCard(
                     )
                 }
             }
+
+            if (canEdit) {
+                TextButton(
+                    onClick = onEdit,
+                    enabled = !isActionLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "✏️ Изменить",
+                        color = TasksPurple,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp
+                    )
+                }
+            }
         }
     }
 }
@@ -637,23 +703,24 @@ private fun TaskActionButton(
 }
 
 @Composable
-private fun CreateTaskDialog(
-    familyGroupId: Long,
+private fun TaskFormDialog(
     members: List<TaskAssigneeUi>,
     isLoading: Boolean,
+    initial: TaskResponse?,
     onDismiss: () -> Unit,
-    onCreate: (CreateTaskRequest) -> Unit
+    onSubmit: (name: String, description: String?, points: Int, assigneeId: Long?, dueAt: String?) -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var pointsText by rememberSaveable { mutableStateOf("10") }
-    var assigneeId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var dueAt by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var description by rememberSaveable { mutableStateOf(initial?.description ?: "") }
+    var pointsText by rememberSaveable { mutableStateOf(initial?.points?.toString() ?: "10") }
+    var assigneeId by rememberSaveable { mutableStateOf(initial?.assigneeId) }
+    var dueAt by rememberSaveable { mutableStateOf(initial?.dueAt ?: "") }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState()
 
+    val isEdit = initial != null
     val points = pointsText.toIntOrNull()
-    val canCreate = name.isNotBlank() &&
+    val canSubmit = name.isNotBlank() &&
             points != null &&
             points > 0 &&
             !isLoading
@@ -664,7 +731,7 @@ private fun CreateTaskDialog(
         containerColor = Color.White,
         title = {
             Text(
-                text = "Новая задача",
+                text = if (isEdit) "Изменить задачу" else "Новая задача",
                 color = TasksText,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp
@@ -738,7 +805,7 @@ private fun CreateTaskDialog(
                     }
                 }
                 Text(
-                    text = "Задача появится в колонке «Надо».",
+                    text = if (isEdit) "Изменения сохранятся сразу." else "Задача появится в колонке «Надо».",
                     color = TasksMuted,
                     fontSize = 13.sp
                 )
@@ -746,23 +813,19 @@ private fun CreateTaskDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = canCreate,
+                enabled = canSubmit,
                 onClick = {
-                    onCreate(
-                        CreateTaskRequest(
-                            familyGroupId = familyGroupId,
-                            name = name.trim(),
-                            points = points!!,
-                            assigneeId = assigneeId,
-                            description = description.trim()
-                                .takeIf { it.isNotBlank() },
-                            dueAt = dueAt.takeIf { it.isNotBlank() }
-                        )
+                    onSubmit(
+                        name.trim(),
+                        description.trim().takeIf { it.isNotBlank() },
+                        points!!,
+                        assigneeId,
+                        dueAt.takeIf { it.isNotBlank() }
                     )
                 }
             ) {
                 Text(
-                    "Создать",
+                    if (isEdit) "Сохранить" else "Создать",
                     color = TasksPurple,
                     fontWeight = FontWeight.Bold
                 )
