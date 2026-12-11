@@ -29,6 +29,7 @@ type Repository interface {
 	ListMembers(context.Context, int64) ([]models.FamilyMember, error)
 	UpdateMemberRole(context.Context, int64, int64, int64, string) (*models.FamilyMember, error)
 	UpdateMemberRoleName(context.Context, int64, int64, int64, *string) (*models.FamilyMember, error)
+	UpdateFamilyName(context.Context, int64, int64, string) (*models.Family, error)
 	LeaveFamily(context.Context, int64, int64, int64, bool) (bool, error)
 	DeleteFamily(context.Context, int64, int64) error
 }
@@ -113,6 +114,14 @@ func (s *Service) UpdateMemberRoleName(ctx context.Context, requesterID, familyG
 		roleDisplayName = &value
 	}
 	return s.repository.UpdateMemberRoleName(ctx, requesterID, familyGroupID, memberID, roleDisplayName)
+}
+
+func (s *Service) RenameFamily(ctx context.Context, userID, familyGroupID int64, name string) (*models.Family, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > maxFamilyNameLength {
+		return nil, fmt.Errorf("%w: invalid family name", family.ErrInvalidInput)
+	}
+	return s.repository.UpdateFamilyName(ctx, userID, familyGroupID, name)
 }
 
 func (s *Service) LeaveFamily(ctx context.Context, userID, familyGroupID, successorID int64, confirmDeletion bool) (bool, error) {

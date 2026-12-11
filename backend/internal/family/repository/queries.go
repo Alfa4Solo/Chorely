@@ -91,6 +91,14 @@ const (
 		WHERE user_id = $1 AND family_group_id = $2
 	`
 
+	UpdateFamilyName = `
+		UPDATE family_groups
+		SET name = $2
+		WHERE family_group_id = $1
+		RETURNING family_group_id, name, owner_user_id, invite_code,
+		          invite_code_updated_at, created_at
+	`
+
 	CountOtherParents = `
 		SELECT COUNT(*)::int
 		FROM users u
