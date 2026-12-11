@@ -25,3 +25,40 @@ get:
       $ref: "../components/responses/Forbidden.yaml"
     "404":
       $ref: "../components/responses/NotFound.yaml"
+delete:
+  operationId: deleteFamily
+  summary: Удалить семью
+  description: Только владелец может удалить семью и её данные. Участники сохраняют аккаунты.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    - name: confirmDeletion
+      in: query
+      required: true
+      schema:
+        type: boolean
+        enum: [true]
+  responses:
+    "204":
+      description: Семья удалена
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"
+    "409":
+      description: Требуется подтвердить удаление.
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/Error.yaml"

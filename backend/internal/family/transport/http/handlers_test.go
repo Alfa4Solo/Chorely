@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"chorly/m/internal/auth/token"
+	"chorly/m/internal/family"
 	familyService "chorly/m/internal/family/service"
 	"chorly/m/internal/middleware"
 	"chorly/m/internal/models"
@@ -23,6 +24,8 @@ type fakeRepository struct {
 	createInviteCode string
 	roleNameCall     int
 	roleName         *string
+	leave            func(userID, familyID, successorID int64, confirmDeletion bool) (bool, error)
+	delete           func(userID, familyID int64) error
 }
 
 func (r *fakeRepository) CreateFamily(_ context.Context, _ int64, _, inviteCode string, _ time.Time) (*models.Family, *models.FamilyMember, error) {
@@ -61,8 +64,71 @@ func (r *fakeRepository) UpdateMemberRoleName(_ context.Context, _, _, _ int64, 
 	return r.member, nil
 }
 
-func (r *fakeRepository) LeaveFamily(context.Context, int64, int64) (bool, error) {
-	return false, nil
+func (r *fakeRepository) DeleteFamily(_ context.Context, userID, familyID int64) error {
+	return r.delete(userID, familyID)
+}
+
+func (r *fakeRepository) LeaveFamily(_ context.Context, userID, familyID, successorID int64, confirmDeletion bool) (bool, error) {
+	return r.leave(userID, familyID, successorID, confirmDeletion)
+}
+
+func TestLeaveFamilyConfirmationAndSuccessor(t *testing.T) {
+	repository := &fakeRepository{
+		leave: func(userID, familyID, successorID int64, confirmDeletion bool) (bool, error) {
+			if userID != 1 || familyID != 7 {
+				t.Fatalf("unexpected user/family: %d/%d", userID, familyID)
+			}
+			switch {
+			case successorID == 9:
+				return false, nil
+			case successorID != 0:
+				return false, family.ErrInvalidSuccessor
+			case confirmDeletion:
+				return true, nil
+			default:
+				return false, family.ErrConfirmFamilyDeletion
+			}
+		},
+	}
+	router := newTestRouter(t, repository)
+	for _, test := range []struct {
+		query  string
+		status int
+	}{
+		{"", http.StatusConflict},
+		{"?confirmDeletion=true", http.StatusNoContent},
+		{"?successorUserId=9", http.StatusNoContent},
+		{"?successorUserId=8", http.StatusConflict},
+		{"?successorUserId=9&confirmDeletion=true", http.StatusBadRequest},
+	} {
+		t.Run(test.query, func(t *testing.T) {
+			response := performRequest(t, router, http.MethodDelete, "/api/families/7/members/me"+test.query, "", 1)
+			if response.Code != test.status {
+				t.Fatalf("expected %d, got %d: %s", test.status, response.Code, response.Body)
+			}
+		})
+	}
+}
+
+func TestDeleteFamilyRequiresConfirmation(t *testing.T) {
+	calls := 0
+	router := newTestRouter(t, &fakeRepository{
+		delete: func(userID, familyID int64) error {
+			calls++
+			if userID != 1 || familyID != 7 {
+				t.Fatalf("unexpected user/family: %d/%d", userID, familyID)
+			}
+			return nil
+		},
+	})
+	response := performRequest(t, router, http.MethodDelete, "/api/families/7", "", 1)
+	if response.Code != http.StatusConflict || calls != 0 {
+		t.Fatalf("unexpected unconfirmed result: %d, calls: %d", response.Code, calls)
+	}
+	response = performRequest(t, router, http.MethodDelete, "/api/families/7?confirmDeletion=true", "", 1)
+	if response.Code != http.StatusNoContent || calls != 1 {
+		t.Fatalf("unexpected confirmed result: %d, calls: %d", response.Code, calls)
+	}
 }
 
 func TestCreateFamilyReturnsInviteCodeToParent(t *testing.T) {

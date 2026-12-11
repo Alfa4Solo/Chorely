@@ -193,7 +193,42 @@ func (h *Handler) LeaveFamily(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := h.service.LeaveFamily(r.Context(), userID, familyGroupID); h.writeServiceError(w, r, err, "leave family failed") {
+	query := r.URL.Query()
+	var successorID int64
+	if query.Has("successorUserId") {
+		var err error
+		successorID, err = strconv.ParseInt(query.Get("successorUserId"), 10, 64)
+		if err != nil || successorID <= 0 {
+			h.writeServiceError(w, r, family.ErrInvalidInput, "leave family failed")
+			return
+		}
+	}
+	confirmation := query.Get("confirmDeletion")
+	if (query.Has("confirmDeletion") && confirmation != "true" && confirmation != "false") ||
+		(successorID != 0 && confirmation == "true") {
+		h.writeServiceError(w, r, family.ErrInvalidInput, "leave family failed")
+		return
+	}
+	if _, err := h.service.LeaveFamily(r.Context(), userID, familyGroupID, successorID, confirmation == "true"); h.writeServiceError(w, r, err, "leave family failed") {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) DeleteFamily(w http.ResponseWriter, r *http.Request) {
+	familyGroupID, ok := h.pathInt64(w, r, "familyGroupId")
+	if !ok {
+		return
+	}
+	userID, ok := h.authenticatedUserID(w, r)
+	if !ok {
+		return
+	}
+	if r.URL.Query().Get("confirmDeletion") != "true" {
+		h.writeServiceError(w, r, family.ErrConfirmFamilyDeletion, "delete family failed")
+		return
+	}
+	if h.writeServiceError(w, r, h.service.DeleteFamily(r.Context(), userID, familyGroupID), "delete family failed") {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -303,6 +338,12 @@ func (h *Handler) writeServiceError(w http.ResponseWriter, r *http.Request, err 
 		h.writeError(w, r, http.StatusForbidden, "FORBIDDEN", "Недостаточно прав")
 	case errors.Is(err, family.ErrAlreadyInFamily):
 		h.writeError(w, r, http.StatusConflict, "ALREADY_IN_FAMILY", "Вы уже состоите в семье")
+	case errors.Is(err, family.ErrSuccessorRequired):
+		h.writeError(w, r, http.StatusConflict, "SUCCESSOR_REQUIRED", "Выберите другого родителя для передачи прав владельца")
+	case errors.Is(err, family.ErrInvalidSuccessor):
+		h.writeError(w, r, http.StatusConflict, "INVALID_SUCCESSOR", "Выбранный участник больше не может стать владельцем")
+	case errors.Is(err, family.ErrConfirmFamilyDeletion):
+		h.writeError(w, r, http.StatusConflict, "CONFIRM_FAMILY_DELETION", "Подтвердите удаление семьи")
 	case errors.Is(err, family.ErrFamilyMustHaveParent):
 		h.writeError(w, r, http.StatusConflict, "FAMILY_MUST_HAVE_PARENT", "В семье должен остаться хотя бы один родитель")
 	default:
