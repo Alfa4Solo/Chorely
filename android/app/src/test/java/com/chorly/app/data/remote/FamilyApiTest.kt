@@ -2,7 +2,9 @@ package com.chorly.app.data.remote
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import okhttp3.Protocol
 import okhttp3.Request
@@ -36,16 +38,39 @@ class FamilyApiTest {
         }
     }
 
+    @Test
+    fun updateMemberRoleSurfacesOwnerConflict() {
+        val message = "Сначала передайте права другому родителю"
+        createClient { request ->
+            assertEquals("PATCH", request.method)
+            assertEquals("/api/families/42/members/7/role", request.url.encodedPath)
+            response(request, 409, """{"code":"OWNER_MUST_BE_PARENT","message":"$message"}""")
+        }.use { client ->
+            val error = assertThrows(FamilyApiException::class.java) {
+                runBlocking { FamilyApi(client).updateMemberRole(42, 7, "child") }
+            }
+            assertEquals("OWNER_MUST_BE_PARENT", error.code)
+            assertEquals(message, error.message)
+        }
+    }
+
     private fun createClient(respond: (Request) -> Response): HttpClient = HttpClient(OkHttp) {
         defaultRequest { url("https://example.test/api/") }
+        install(ContentNegotiation) { json() }
         engine { addInterceptor { chain -> respond(chain.request()) } }
     }
 
-    private fun response(request: Request, status: Int): Response = Response.Builder()
+    private fun response(request: Request, status: Int, body: String = ""): Response = Response.Builder()
         .request(request)
         .protocol(Protocol.HTTP_1_1)
         .code(status)
-        .message(if (status == 204) "No Content" else "Method Not Allowed")
-        .body("".toResponseBody())
+        .message(
+            when (status) {
+                204 -> "No Content"
+                409 -> "Conflict"
+                else -> "Method Not Allowed"
+            }
+        )
+        .body(body.toResponseBody())
         .build()
 }

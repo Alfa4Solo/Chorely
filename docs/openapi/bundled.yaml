@@ -481,7 +481,7 @@ paths:
     patch:
       operationId: updateFamilyMemberRole
       summary: Изменить системную роль участника
-      description: Операцию может выполнить parent этой семьи. В семье должен остаться хотя бы один parent.
+      description: Операцию может выполнить parent этой семьи. В семье должен остаться хотя бы один parent. Владельцу можно назначить роль child только после передачи прав другому родителю.
       tags:
         - Family
       security:

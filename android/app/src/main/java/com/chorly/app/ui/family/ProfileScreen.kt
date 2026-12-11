@@ -488,7 +488,11 @@ fun ProfileScreen(
             text = {
                 Column {
                     Text(
-                        text = "Выберите роль для участника «${member.name}».",
+                        text = if (member.isOwner) {
+                            "Владелец семьи остаётся родителем до передачи прав."
+                        } else {
+                            "Выберите роль для участника «${member.name}»."
+                        },
                         color = ProfileDark
                     )
 
@@ -521,11 +525,13 @@ fun ProfileScreen(
             },
             dismissButton = {
                 Row {
-                    TextButton(
-                        onClick = { onChangeRole("child") },
-                        enabled = !isChangingRole
-                    ) {
-                        Text("Ребёнок", color = ProfilePurple)
+                    if (!member.isOwner) {
+                        TextButton(
+                            onClick = { onChangeRole("child") },
+                            enabled = !isChangingRole
+                        ) {
+                            Text("Ребёнок", color = ProfilePurple)
+                        }
                     }
 
                     TextButton(

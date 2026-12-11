@@ -344,6 +344,8 @@ func (h *Handler) writeServiceError(w http.ResponseWriter, r *http.Request, err 
 		h.writeError(w, r, http.StatusConflict, "INVALID_SUCCESSOR", "Выбранный участник больше не может стать владельцем")
 	case errors.Is(err, family.ErrConfirmFamilyDeletion):
 		h.writeError(w, r, http.StatusConflict, "CONFIRM_FAMILY_DELETION", "Подтвердите удаление семьи")
+	case errors.Is(err, family.ErrOwnerMustBeParent):
+		h.writeError(w, r, http.StatusConflict, "OWNER_MUST_BE_PARENT", "Чтобы сменить роль владельца на «Ребёнок», сначала передайте права другому родителю")
 	case errors.Is(err, family.ErrFamilyMustHaveParent):
 		h.writeError(w, r, http.StatusConflict, "FAMILY_MUST_HAVE_PARENT", "В семье должен остаться хотя бы один родитель")
 	default:

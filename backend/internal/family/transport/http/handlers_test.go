@@ -24,6 +24,7 @@ type fakeRepository struct {
 	createInviteCode string
 	roleNameCall     int
 	roleName         *string
+	roleUpdateError  error
 	leave            func(userID, familyID, successorID int64, confirmDeletion bool) (bool, error)
 	delete           func(userID, familyID int64) error
 }
@@ -55,7 +56,22 @@ func (r *fakeRepository) ListMembers(context.Context, int64) ([]models.FamilyMem
 }
 
 func (r *fakeRepository) UpdateMemberRole(context.Context, int64, int64, int64, string) (*models.FamilyMember, error) {
-	return r.member, nil
+	return r.member, r.roleUpdateError
+}
+
+func TestUpdateMemberRoleReportsOwnerConflict(t *testing.T) {
+	router := newTestRouter(t, &fakeRepository{roleUpdateError: family.ErrOwnerMustBeParent})
+	response := performRequest(t, router, http.MethodPatch, "/api/families/7/members/10/role", `{"role":"child"}`, 1)
+	if response.Code != http.StatusConflict {
+		t.Fatalf("expected status %d, got %d: %s", http.StatusConflict, response.Code, response.Body)
+	}
+	var payload struct{ Code string }
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode conflict: %v", err)
+	}
+	if payload.Code != "OWNER_MUST_BE_PARENT" {
+		t.Fatalf("unexpected conflict code: %q", payload.Code)
+	}
 }
 
 func (r *fakeRepository) UpdateMemberRoleName(_ context.Context, _, _, _ int64, roleDisplayName *string) (*models.FamilyMember, error) {
