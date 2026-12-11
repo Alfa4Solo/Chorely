@@ -1,6 +1,7 @@
 
 package com.chorly.app.ui.wishes
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,17 +12,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chorly.app.R
 import com.chorly.app.ui.components.StarIcon
 
 private val WishPurple = Color(0xFF7044B5)
 private val WishDark = Color(0xFF39205F)
-private val WishBackground = Color(0xFFF7F3FF)
-private val WishMuted = Color(0xFF817493)
+private val WishBackground = Color(0xFFF1E5FC)
+private val WishMuted = Color(0xFF6D5E81)
 private val WishMint = Color(0xFFDDF5E9)
 
 data class WishUi(
@@ -51,15 +57,7 @@ fun WishesScreen(
         wish.status.trim().equals("rejected", ignoreCase = true) ||
                 wish.status.trim().equals("отклонено", ignoreCase = true)
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(WishBackground)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 18.dp, bottom = 28.dp)
-    ) {
+    WishesBackground {
         Text(
             text = if (isParent) "Желания детей" else "Мои желания",
             fontSize = 28.sp,
@@ -433,5 +431,47 @@ fun WishesScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun WishesBackground(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(WishBackground)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Image(
+            painter = painterResource(R.drawable.wishes_background),
+            contentDescription = null,
+            alignment = Alignment.TopCenter,
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                // Show the top 800 pixels of the artwork, through the lavender wave.
+                .aspectRatio(941f / 800f)
+                .drawWithCache {
+                    val fade = Brush.verticalGradient(
+                        0.87f to Color.Transparent,
+                        1f to WishBackground,
+                        endY = size.height
+                    )
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(fade)
+                    }
+                }
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp, bottom = 28.dp),
+            content = content
+        )
     }
 }
