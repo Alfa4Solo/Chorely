@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chorly.app.R
 
-/** Фирменная звёздочка Chorly вместо системного эмодзи. */
+/** Фирменная звёздочка Chorely! вместо системного эмодзи. */
 @Composable
 fun StarIcon(size: Dp = 20.dp) {
     Image(

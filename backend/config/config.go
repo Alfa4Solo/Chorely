@@ -62,7 +62,7 @@ func Load() (*Config, error) {
 		JWTSecret:         jwtSecret,
 		BrevoAPIKey:       getEnv("BREVO_API_KEY", ""),
 		MailFromEmail:     getEnv("MAIL_FROM_EMAIL", ""),
-		MailFromName:      getEnv("MAIL_FROM_NAME", "Chorly"),
+		MailFromName:      getEnv("MAIL_FROM_NAME", "Chorely!"),
 		MagicLinkBaseURL:  magicLinkBaseURL,
 		TrustProxyHeaders: strings.EqualFold(getEnv("TRUST_PROXY_HEADERS", "false"), "true"),
 	}

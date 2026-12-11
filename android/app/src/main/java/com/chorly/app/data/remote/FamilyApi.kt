@@ -90,10 +90,11 @@ class FamilyApi @Inject constructor(
         userId: Long,
         role: String
     ) {
-        client.patch("families/$familyGroupId/members/$userId/role") {
+        val response = client.patch("families/$familyGroupId/members/$userId/role") {
             contentType(ContentType.Application.Json)
             setBody(UpdateMemberRoleRequest(role))
         }
+        if (response.status.value !in 200..299) throwFamilyApiError(response)
     }
 
     suspend fun leaveFamily(
@@ -116,12 +117,20 @@ class FamilyApi @Inject constructor(
     }
 
     private suspend fun checkFamilyRemoval(response: HttpResponse) {
-        if (response.status == HttpStatusCode.NoContent) return
+        if (response.status != HttpStatusCode.NoContent) throwFamilyApiError(response)
+    }
 
+    private suspend fun throwFamilyApiError(response: HttpResponse): Nothing {
         val responseText = response.bodyAsText()
         val error = runCatching { FamilyJson.decodeFromString<FamilyApiError>(responseText) }
             .getOrNull()
-        throw FamilyApiException(error?.code, error?.message ?: "Не удалось выполнить действие с семьёй")
+        val status = response.status.value
+        val fallback = when (response.status) {
+            HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotFound ->
+                "Действие недоступно на этой версии сервера (HTTP $status)."
+            else -> "Не удалось выполнить действие с семьёй (HTTP $status)."
+        }
+        throw FamilyApiException(error?.code, error?.message?.takeIf { it.isNotBlank() } ?: fallback)
     }
 
     suspend fun getRating(

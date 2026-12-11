@@ -47,9 +47,9 @@ func (m *BrevoMailer) SendMagicLink(ctx context.Context, to, link string) error 
 		To: []struct {
 			Email string `json:"email"`
 		}{{Email: to}},
-		Subject:     "Вход в Chorly",
-		HTMLContent: `<p><a href="` + html.EscapeString(link) + `">Войти в Chorly</a></p><p>Ссылка действует 20 минут.</p>`,
-		TextContent: "Войти в Chorly: " + link + "\nСсылка действует 20 минут.",
+		Subject:     "Вход в Chorely!",
+		HTMLContent: `<!doctype html><html lang="ru"><body><p><a href="` + html.EscapeString(link) + `">Войти в Chorely!</a></p><p>Ссылка действует 20 минут.</p></body></html>`,
+		TextContent: "Войти в Chorely!\n" + link + "\nСсылка действует 20 минут.",
 	})
 	if err != nil {
 		return fmt.Errorf("encode Brevo email: %w", err)

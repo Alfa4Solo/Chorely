@@ -1,6 +1,6 @@
-# Chorly Android
+# Chorely! Android
 
-Android-клиент приложения Chorly.
+Android-клиент приложения Chorely!.
 
 ## Стек
 

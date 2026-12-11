@@ -82,7 +82,7 @@ fun SplashScreen() {
         // Большая губка
         Image(
             painter = painterResource(R.drawable.email_mascot),
-            contentDescription = "Маскот Chorly",
+            contentDescription = "Маскот Chorely!",
             modifier = Modifier
                 .size(250.dp)
                 .offset(y = maxHeight * 0.49f),

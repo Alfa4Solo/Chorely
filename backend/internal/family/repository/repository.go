@@ -158,6 +158,10 @@ func (r *FamilyRepository) UpdateMemberRole(ctx context.Context, requesterID, fa
 		return nil, fmt.Errorf("load target family member: %w", err)
 	}
 
+	if role == "child" && target.IsOwner {
+		return nil, family.ErrOwnerMustBeParent
+	}
+
 	if target.Role == "parent" && role == "child" {
 		otherParents, err := countOtherParents(ctx, tx, familyGroupID, memberID)
 		if err != nil {

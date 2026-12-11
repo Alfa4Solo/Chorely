@@ -13,5 +13,6 @@ var (
 	ErrSuccessorRequired     = errors.New("select another parent as owner")
 	ErrInvalidSuccessor      = errors.New("selected successor is no longer eligible")
 	ErrConfirmFamilyDeletion = errors.New("confirm family deletion")
+	ErrOwnerMustBeParent     = errors.New("family owner must remain a parent")
 	ErrFamilyMustHaveParent  = errors.New("family must have at least one parent")
 )

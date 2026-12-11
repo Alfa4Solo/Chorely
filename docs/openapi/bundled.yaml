@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Chorly
+  title: Chorely!
   description: |
     API overview to **Lopushok52** & **MiLissa1414**
     ---
@@ -481,7 +481,7 @@ paths:
     patch:
       operationId: updateFamilyMemberRole
       summary: Изменить системную роль участника
-      description: Операцию может выполнить parent этой семьи. В семье должен остаться хотя бы один parent.
+      description: Операцию может выполнить parent этой семьи. В семье должен остаться хотя бы один parent. Владельцу можно назначить роль child только после передачи прав другому родителю.
       tags:
         - Family
       security:
