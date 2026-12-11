@@ -28,6 +28,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import com.chorly.app.BuildConfig
+import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.defaultRequest
 
 @Module
@@ -51,6 +52,10 @@ object NetworkModule {
         serializationJson: Json
     ): HttpClient {
         return HttpClient(OkHttp) {
+
+            // Без этого 4xx/5xx не бросают исключение и UI показывает
+            // «успех» на упавший запрос.
+            expectSuccess = true
 
             defaultRequest {
                 url(BuildConfig.BASE_URL)
@@ -96,14 +101,23 @@ object NetworkModule {
                         val currentRefreshToken = oldTokens?.refreshToken
                             ?: return@refreshTokens null
 
-                        val response = client.post("auth/refresh") {
-                            markAsRefreshTokenRequest()
-                            contentType(ContentType.Application.Json)
-                            setBody(
-                                RefreshTokenRequest(
-                                    refreshToken = currentRefreshToken
+                        val response = try {
+                            client.post("auth/refresh") {
+                                markAsRefreshTokenRequest()
+                                contentType(ContentType.Application.Json)
+                                setBody(
+                                    RefreshTokenRequest(
+                                        refreshToken = currentRefreshToken
+                                    )
                                 )
-                            )
+                            }
+                        } catch (exception: ClientRequestException) {
+                            // С expectSuccess=true не-2xx бросает исключение,
+                            // а нам нужно самим разрулить 401.
+                            if (exception.response.status.value == 401) {
+                                tokenStorage.clearTokens()
+                            }
+                            return@refreshTokens null
                         }
 
                         if (response.status.value == 401) {
