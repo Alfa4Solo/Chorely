@@ -97,6 +97,15 @@ class FamilyApi @Inject constructor(
         if (response.status.value !in 200..299) throwFamilyApiError(response)
     }
 
+    suspend fun renameFamily(familyGroupId: Long, name: String): FamilyResponse {
+        val response = client.patch("families/$familyGroupId") {
+            contentType(ContentType.Application.Json)
+            setBody(RenameFamilyRequest(name))
+        }
+        if (response.status.value !in 200..299) throwFamilyApiError(response)
+        return response.body()
+    }
+
     suspend fun leaveFamily(
         familyGroupId: Long,
         successorUserId: Long?,
@@ -209,4 +218,9 @@ class FamilyApi @Inject constructor(
 @Serializable
 private data class UpdateMemberRoleRequest(
     val role: String
+)
+
+@Serializable
+private data class RenameFamilyRequest(
+    val name: String
 )

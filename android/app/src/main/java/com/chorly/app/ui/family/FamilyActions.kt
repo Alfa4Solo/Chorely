@@ -17,6 +17,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +42,8 @@ fun FamilyActions(
     state: FamilyUiState,
     onLeave: (successorUserId: Long?, confirmDeletion: Boolean) -> Unit,
     onDelete: () -> Unit,
-    onReload: () -> Unit
+    onReload: () -> Unit,
+    onRename: (String) -> Unit = {}
 ) {
     if (state.isLoading) {
         LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
@@ -58,20 +61,38 @@ fun FamilyActions(
     }
 
     val isOwner = family.ownerId == state.currentUserId
+    val isParent = state.members.firstOrNull { it.userId == state.currentUserId }?.role == "parent"
     val candidates = state.members.filter { it.role == "parent" && it.userId != state.currentUserId }
     var action by remember(family.familyGroupId, isOwner, candidates) {
         mutableStateOf<FamilyAction?>(null)
     }
     var successorUserId by remember(action) { mutableStateOf<Long?>(null) }
+    var showRenameDialog by remember { mutableStateOf(false) }
 
     val purple = Color(0xFF6840C8)
     val destructive = Color(0xFFE34D5B)
     val buttonShape = RoundedCornerShape(18.dp)
 
+    if (isParent) {
+        OutlinedButton(
+            onClick = { showRenameDialog = true },
+            enabled = !state.isLoading,
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 54.dp),
+            shape = buttonShape,
+            border = BorderStroke(1.dp, purple.copy(alpha = if (state.isLoading) 0.35f else 1f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = purple)
+        ) {
+            Text("Переименовать семью", fontWeight = FontWeight.SemiBold)
+        }
+    }
+
     OutlinedButton(
         onClick = { action = FamilyAction.Leave },
         enabled = !state.isLoading,
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 54.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (isParent) 10.dp else 20.dp)
+            .heightIn(min = 54.dp),
         shape = buttonShape,
         border = BorderStroke(1.dp, purple.copy(alpha = if (state.isLoading) 0.35f else 1f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = purple)
@@ -88,6 +109,37 @@ fun FamilyActions(
         ) {
             Text("Удалить семью", fontWeight = FontWeight.SemiBold)
         }
+    }
+
+    if (showRenameDialog) {
+        var newName by rememberSaveable { mutableStateOf(family.name) }
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("Название семьи") },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { if (it.length <= 100) newName = it },
+                    singleLine = true,
+                    label = { Text("Новое название") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !state.isLoading && newName.isNotBlank(),
+                    onClick = {
+                        showRenameDialog = false
+                        onRename(newName)
+                    }
+                ) {
+                    Text("Сохранить", color = purple, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) { Text("Отмена") }
+            }
+        )
     }
 
     val pendingAction = action ?: return
