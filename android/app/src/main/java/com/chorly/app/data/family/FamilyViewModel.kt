@@ -24,6 +24,8 @@ data class FamilyUiState(
     val family: FamilyResponse? = null,
     val members: List<FamilyMemberResponse> = emptyList(),
     val ratings: List<FamilyRatingResponse> = emptyList(),
+    val currentUserId: Long? = null,
+    val familyRemoved: Boolean = false,
     val joinPreview: FamilyJoinPreviewResponse? = null,
     val error: String? = null
 )
@@ -233,6 +235,71 @@ class FamilyViewModel @Inject constructor(
             }
         }
     }
+    fun loadFamilyManagement() {
+        if (_uiState.value.isLoading) return
+        viewModelScope.launch {
+            _uiState.value = FamilyUiState(isLoading = true)
+            try {
+                _uiState.value = fetchFamilyManagement()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.value = FamilyUiState(error = "Не удалось загрузить данные семьи")
+            }
+        }
+    }
+
+    fun leaveFamily(successorUserId: Long?, confirmDeletion: Boolean) {
+        removeFromFamily { familyGroupId ->
+            familyApi.leaveFamily(familyGroupId, successorUserId, confirmDeletion)
+        }
+    }
+
+    fun deleteFamily() {
+        removeFromFamily(familyApi::deleteFamily)
+    }
+
+    private fun removeFromFamily(request: suspend (Long) -> Unit) {
+        val state = _uiState.value
+        val familyGroupId = state.family?.familyGroupId ?: return
+        if (state.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.value = state.copy(isLoading = true, error = null)
+            try {
+                request(familyGroupId)
+                _uiState.value = FamilyUiState(familyRemoved = true)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val error = (exception as? FamilyApiException)?.message
+                    ?: "Не удалось выполнить действие. Попробуйте ещё раз."
+                try {
+                    val refreshed = fetchFamilyManagement()
+                    _uiState.value = if (refreshed.family == null) {
+                        FamilyUiState(familyRemoved = true)
+                    } else {
+                        refreshed.copy(error = error)
+                    }
+                } catch (refreshError: CancellationException) {
+                    throw refreshError
+                } catch (_: Exception) {
+                    _uiState.value = state.copy(isLoading = false, error = error)
+                }
+            }
+        }
+    }
+
+    private suspend fun fetchFamilyManagement(): FamilyUiState {
+        val profile = authApi.getCurrentUser()
+        val familyGroupId = profile.familyGroupId ?: return FamilyUiState()
+        return FamilyUiState(
+            family = familyApi.getFamily(familyGroupId),
+            members = familyApi.getMembers(familyGroupId),
+            currentUserId = profile.userId
+        )
+    }
+
     fun clearState() {
         _uiState.value = FamilyUiState()
     }

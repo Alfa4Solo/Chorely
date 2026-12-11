@@ -103,7 +103,9 @@ func (r *fakeRepository) UpdateMemberRoleName(_ context.Context, requesterID, fa
 	return r.member, r.err
 }
 
-func (r *fakeRepository) LeaveFamily(_ context.Context, userID, familyGroupID int64) (bool, error) {
+func (r *fakeRepository) DeleteFamily(context.Context, int64, int64) error { return nil }
+
+func (r *fakeRepository) LeaveFamily(_ context.Context, userID, familyGroupID int64, _ int64, _ bool) (bool, error) {
 	r.leaveCall++
 	r.leaveUserID = userID
 	r.leaveFamilyID = familyGroupID
@@ -273,7 +275,7 @@ func TestLeaveFamilyReturnsDissolutionState(t *testing.T) {
 	repository := &fakeRepository{leaveDissolved: true}
 	service := newTestService(t, repository)
 
-	dissolved, err := service.LeaveFamily(context.Background(), 42, 7)
+	dissolved, err := service.LeaveFamily(context.Background(), 42, 7, 0, true)
 	if err != nil {
 		t.Fatalf("leave family: %v", err)
 	}

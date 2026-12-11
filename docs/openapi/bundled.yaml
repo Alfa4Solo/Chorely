@@ -354,6 +354,43 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteFamily
+      summary: Удалить семью
+      description: Только владелец может удалить семью и её данные. Участники сохраняют аккаунты.
+      tags: [Family]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: familyGroupId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: confirmDeletion
+          in: query
+          required: true
+          schema:
+            type: boolean
+            enum: [true]
+      responses:
+        "204":
+          description: Семья удалена
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          description: Требуется подтвердить удаление.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /families/{familyGroupId}/members:
     get:
       operationId: getFamilyMembers
@@ -398,10 +435,10 @@ paths:
       operationId: leaveFamily
       summary: Выйти из семьи
       description: |
-        Если выходит owner, ownership автоматически передаётся самому раннему parent.
-        Если выходит последний parent, семья расформировывается, а участники становятся безсемейными.
-      tags:
-        - Family
+        Владелец передаёт права выбранному родителю этой семьи и выходит в одной транзакции.
+        Если других родителей нет, семья удаляется только с confirmDeletion=true.
+        Нельзя передавать successorUserId вместе с confirmDeletion=true.
+      tags: [Family]
       security:
         - bearerAuth: []
       parameters:
@@ -411,17 +448,35 @@ paths:
           schema:
             type: integer
             format: int64
+        - name: successorUserId
+          in: query
+          description: ID выбранного родителя при выходе владельца.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: confirmDeletion
+          in: query
+          description: Явное согласие владельца на удаление семьи при отсутствии других родителей.
+          schema:
+            type: boolean
       responses:
-        '204':
-          description: Пользователь вышел из семьи; при отсутствии parent семья расформирована
-        '400':
+        "204":
+          description: Пользователь вышел из семьи; при подтверждённом удалении семья расформирована
+        "400":
           $ref: '#/components/responses/BadRequest'
-        '401':
+        "401":
           $ref: '#/components/responses/Unauthorized'
-        '403':
+        "403":
           $ref: '#/components/responses/Forbidden'
-        '404':
+        "404":
           $ref: '#/components/responses/NotFound'
+        "409":
+          description: Требуется выбрать преемника, подтвердить удаление или обновить список участников.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /families/{familyGroupId}/members/{userId}/role:
     patch:
       operationId: updateFamilyMemberRole

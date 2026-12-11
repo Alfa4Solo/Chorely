@@ -28,6 +28,7 @@ func MapFamilyRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http
 	familyMux.HandleFunc("PATCH /{familyGroupId}/members/{userId}/role", handler.UpdateMemberRole)
 	familyMux.HandleFunc("PATCH /{familyGroupId}/members/{userId}/role-name", handler.UpdateMemberRoleName)
 	familyMux.HandleFunc("DELETE /{familyGroupId}/members/me", handler.LeaveFamily)
+	familyMux.HandleFunc("DELETE /{familyGroupId}", handler.DeleteFamily)
 	if subroutes.SettingsPatch != nil {
 		familyMux.HandleFunc("PATCH /{familyGroupId}/settings", subroutes.SettingsPatch)
 	}

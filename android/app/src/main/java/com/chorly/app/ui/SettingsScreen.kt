@@ -25,7 +25,9 @@ private val LogoutRed = Color(0xFFE34D5B)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    actionsEnabled: Boolean = true,
+    familyActions: @Composable () -> Unit = {}
 ) {
     var showLogoutDialog by remember {
         mutableStateOf(false)
@@ -58,7 +60,7 @@ fun SettingsScreen(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFF0E8FF))
-                    .clickable(onClick = onBack),
+                    .clickable(enabled = actionsEnabled, onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -78,9 +80,12 @@ fun SettingsScreen(
             fontSize = 15.sp
         )
 
+        familyActions()
+
         Spacer(modifier = Modifier.weight(1f))
 
         Button(
+            enabled = actionsEnabled,
             onClick = {
                 showLogoutDialog = true
             },

@@ -212,7 +212,7 @@ func (r *FamilyRepository) UpdateMemberRoleName(ctx context.Context, requesterID
 	return updated, nil
 }
 
-func (r *FamilyRepository) LeaveFamily(ctx context.Context, userID, familyGroupID int64) (bool, error) {
+func (r *FamilyRepository) LeaveFamily(ctx context.Context, userID, familyGroupID, successorID int64, confirmDeletion bool) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, fmt.Errorf("begin leave family transaction: %w", err)
@@ -235,30 +235,51 @@ func (r *FamilyRepository) LeaveFamily(ctx context.Context, userID, familyGroupI
 		return false, fmt.Errorf("load leaving family member: %w", err)
 	}
 
-	if member.Role == "parent" {
-		otherParents, err := countOtherParents(ctx, tx, familyGroupID, userID)
-		if err != nil {
-			return false, err
-		}
-
-		if otherParents == 0 {
+	if ownerID == userID {
+		switch {
+		case successorID != 0:
+			if successorID == userID {
+				return false, family.ErrInvalidSuccessor
+			}
+			var lockedSuccessorID int64
+			err := tx.QueryRowContext(ctx, LockEligibleSuccessor, successorID, familyGroupID).Scan(&lockedSuccessorID)
+			if errors.Is(err, sql.ErrNoRows) {
+				return false, family.ErrInvalidSuccessor
+			}
+			if err != nil {
+				return false, fmt.Errorf("load selected successor: %w", err)
+			}
+			if _, err := tx.ExecContext(ctx, TransferFamilyOwnership, familyGroupID, lockedSuccessorID); err != nil {
+				return false, fmt.Errorf("transfer family ownership: %w", err)
+			}
+		default:
+			otherParents, err := countOtherParents(ctx, tx, familyGroupID, userID)
+			if err != nil {
+				return false, err
+			}
+			if otherParents > 0 {
+				return false, family.ErrSuccessorRequired
+			}
+			if !confirmDeletion {
+				return false, family.ErrConfirmFamilyDeletion
+			}
 			if err := dissolveFamily(ctx, tx, familyGroupID); err != nil {
 				return false, err
 			}
 			if err := tx.Commit(); err != nil {
-				return false, fmt.Errorf("commit family dissolution transaction: %w", err)
+				return false, fmt.Errorf("commit family dissolution: %w", err)
 			}
 			return true, nil
 		}
-
-		if ownerID == userID {
-			var newOwnerID int64
-			if err := tx.QueryRowContext(ctx, EarliestOtherParentForUpdate, familyGroupID, userID).Scan(&newOwnerID); err != nil {
-				return false, fmt.Errorf("select next family owner: %w", err)
-			}
-			if _, err := tx.ExecContext(ctx, TransferFamilyOwnership, familyGroupID, newOwnerID); err != nil {
-				return false, fmt.Errorf("transfer family ownership: %w", err)
-			}
+	} else if successorID != 0 || confirmDeletion {
+		return false, family.ErrForbidden
+	} else if member.Role == "parent" {
+		otherParents, err := countOtherParents(ctx, tx, familyGroupID, userID)
+		if err != nil {
+			return false, err
+		}
+		if otherParents == 0 {
+			return false, family.ErrFamilyMustHaveParent
 		}
 	}
 
@@ -269,6 +290,32 @@ func (r *FamilyRepository) LeaveFamily(ctx context.Context, userID, familyGroupI
 		return false, fmt.Errorf("commit leave family transaction: %w", err)
 	}
 	return false, nil
+}
+
+func (r *FamilyRepository) DeleteFamily(ctx context.Context, userID, familyGroupID int64) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin family deletion: %w", err)
+	}
+	defer tx.Rollback()
+
+	var ownerID int64
+	if err := tx.QueryRowContext(ctx, LockFamilyOwnerForUpdate, familyGroupID).Scan(&familyGroupID, &ownerID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return family.ErrFamilyNotFound
+		}
+		return fmt.Errorf("lock family: %w", err)
+	}
+	if ownerID != userID {
+		return family.ErrForbidden
+	}
+	if err := dissolveFamily(ctx, tx, familyGroupID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit family deletion: %w", err)
+	}
+	return nil
 }
 
 func (r *FamilyRepository) beginMemberUpdate(ctx context.Context, requesterID, familyGroupID int64) (*sql.Tx, error) {

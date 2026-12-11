@@ -29,7 +29,8 @@ type Repository interface {
 	ListMembers(context.Context, int64) ([]models.FamilyMember, error)
 	UpdateMemberRole(context.Context, int64, int64, int64, string) (*models.FamilyMember, error)
 	UpdateMemberRoleName(context.Context, int64, int64, int64, *string) (*models.FamilyMember, error)
-	LeaveFamily(context.Context, int64, int64) (bool, error)
+	LeaveFamily(context.Context, int64, int64, int64, bool) (bool, error)
+	DeleteFamily(context.Context, int64, int64) error
 }
 
 type Service struct {
@@ -114,8 +115,12 @@ func (s *Service) UpdateMemberRoleName(ctx context.Context, requesterID, familyG
 	return s.repository.UpdateMemberRoleName(ctx, requesterID, familyGroupID, memberID, roleDisplayName)
 }
 
-func (s *Service) LeaveFamily(ctx context.Context, userID, familyGroupID int64) (bool, error) {
-	return s.repository.LeaveFamily(ctx, userID, familyGroupID)
+func (s *Service) LeaveFamily(ctx context.Context, userID, familyGroupID, successorID int64, confirmDeletion bool) (bool, error) {
+	return s.repository.LeaveFamily(ctx, userID, familyGroupID, successorID, confirmDeletion)
+}
+
+func (s *Service) DeleteFamily(ctx context.Context, userID, familyGroupID int64) error {
+	return s.repository.DeleteFamily(ctx, userID, familyGroupID)
 }
 
 func newInviteCode() (string, error) {

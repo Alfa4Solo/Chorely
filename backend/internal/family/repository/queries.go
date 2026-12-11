@@ -100,18 +100,13 @@ const (
 		  AND r.code = 'parent'
 	`
 
-	EarliestOtherParentForUpdate = `
-		SELECT u.user_id
-		FROM users u
-		JOIN roles r ON r.role_id = u.role_id
-		WHERE u.family_group_id = $1
-		  AND u.user_id <> $2
-		  AND r.code = 'parent'
-		ORDER BY u.family_joined_at ASC, u.user_id ASC
-		LIMIT 1
-		FOR UPDATE OF u
-	`
-
+	LockEligibleSuccessor = `
+  SELECT u.user_id
+  FROM users u
+  JOIN roles r ON r.role_id = u.role_id
+  WHERE u.user_id = $1 AND u.family_group_id = $2 AND r.code = 'parent'
+  FOR UPDATE OF u
+ `
 	TransferFamilyOwnership = `
 		UPDATE family_groups
 		SET owner_user_id = $2
