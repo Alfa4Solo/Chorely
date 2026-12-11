@@ -10,6 +10,7 @@ properties:
   createdBy:
     type: integer
     format: int64
+    nullable: true
   title:
     type: string
   description:

@@ -18,20 +18,30 @@ func UserID(ctx context.Context) (int64, bool) {
 	return userID, ok
 }
 
-// RequireAuth проверяет Bearer JWT (HS256) и кладёт user_id из sub в контекст.
-func RequireAuth(jwtSecret []byte) func(http.Handler) http.Handler {
+// RequireAuth проверяет Bearer JWT и наличие аккаунта перед передачей user_id в обработчик.
+func RequireAuth(jwtSecret []byte, userExists func(context.Context, int64) (bool, error)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			header := r.Header.Get("Authorization")
 			tokenString, ok := strings.CutPrefix(header, "Bearer ")
 			if !ok || tokenString == "" {
-				writeUnauthorized(w, r, "Требуется авторизация")
+				writeUnauthorized(w, "Требуется авторизация")
 				return
 			}
 
 			userID, err := token.ParseAccessToken(tokenString, jwtSecret, time.Now())
 			if err != nil {
-				writeUnauthorized(w, r, "Токен недействителен или истёк")
+				writeUnauthorized(w, "Токен недействителен или истёк")
+				return
+			}
+
+			exists, err := userExists(r.Context(), userID)
+			if err != nil {
+				writeAuthError(w, http.StatusServiceUnavailable, "AUTH_UNAVAILABLE", "Не удалось проверить аккаунт")
+				return
+			}
+			if !exists {
+				writeUnauthorized(w, "Пользователь не найден")
 				return
 			}
 
@@ -41,11 +51,15 @@ func RequireAuth(jwtSecret []byte) func(http.Handler) http.Handler {
 	}
 }
 
-func writeUnauthorized(w http.ResponseWriter, r *http.Request, message string) {
+func writeUnauthorized(w http.ResponseWriter, message string) {
+	writeAuthError(w, http.StatusUnauthorized, "UNAUTHORIZED", message)
+}
+
+func writeAuthError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusUnauthorized)
+	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
-	}{Code: "UNAUTHORIZED", Message: message})
+	}{Code: code, Message: message})
 }

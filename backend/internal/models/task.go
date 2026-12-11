@@ -5,7 +5,7 @@ import "time"
 type Task struct {
 	ID            int64
 	FamilyGroupID int64
-	CreatorID     int64
+	CreatorID     *int64
 	AssigneeID    *int64
 	TaskName      string
 	Description   *string

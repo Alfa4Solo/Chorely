@@ -88,7 +88,7 @@ func (r *WishRepository) UpdateWish(ctx context.Context, userID, wishID int64, i
 	if _, err := getMemberRole(ctx, tx, userID, item.FamilyGroupID); err != nil {
 		return nil, err
 	}
-	if item.CreatedBy != userID {
+	if item.CreatedBy == nil || *item.CreatedBy != userID {
 		return nil, wish.ErrForbidden
 	}
 	if item.Status != wish.StatusPending {
@@ -126,7 +126,7 @@ func (r *WishRepository) DeleteWish(ctx context.Context, userID, wishID int64) e
 	if err != nil {
 		return err
 	}
-	if item.CreatedBy != userID && role != "parent" {
+	if role != "parent" && (item.CreatedBy == nil || *item.CreatedBy != userID) {
 		return wish.ErrForbidden
 	}
 	if item.Status != wish.StatusRejected {
@@ -156,7 +156,7 @@ func (r *WishRepository) BuyWish(ctx context.Context, userID, wishID int64, now 
 	if _, err := getMemberRole(ctx, tx, userID, item.FamilyGroupID); err != nil {
 		return nil, err
 	}
-	if item.CreatedBy != userID {
+	if item.CreatedBy == nil || *item.CreatedBy != userID {
 		return nil, wish.ErrForbidden
 	}
 	if item.Status != wish.StatusApproved {

@@ -2,6 +2,8 @@ package repository
 
 import (
 	"chorly/m/internal/auth"
+	"chorly/m/internal/family"
+	familyRepository "chorly/m/internal/family/repository"
 	"chorly/m/internal/models"
 	"context"
 	"database/sql"
@@ -153,41 +155,89 @@ func (r *AuthRepository) RevokeSession(ctx context.Context, refreshTokenHash str
 	return nil
 }
 
-func (r *AuthRepository) DeleteUser(ctx context.Context, userID int64) error {
+func (r *AuthRepository) UserExists(ctx context.Context, userID int64) (bool, error) {
+	var exists bool
+	err := r.db.QueryRowContext(ctx, AccountExists, userID).Scan(&exists)
+	return exists, err
+}
+
+func (r *AuthRepository) DeleteUser(ctx context.Context, userID, successorUserID int64) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin account deletion transaction: %w", err)
 	}
 	defer tx.Rollback()
 
-	var email string
-	if err := tx.QueryRowContext(ctx, `SELECT email FROM users WHERE user_id = $1 FOR UPDATE`, userID).Scan(&email); errors.Is(err, sql.ErrNoRows) {
-		return auth.ErrUserNotFound
-	} else if err != nil {
-		return fmt.Errorf("load user for deletion: %w", err)
+	// Lock the family before its member, in the same order as ownership transfer on leave.
+	var familyID sql.NullInt64
+	if err := tx.QueryRowContext(ctx, GetAccountFamily, userID).Scan(&familyID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return auth.ErrUserNotFound
+		}
+		return fmt.Errorf("load account family: %w", err)
+	}
+	var ownerID int64
+	if familyID.Valid {
+		var lockedFamilyID int64
+		err := tx.QueryRowContext(ctx, familyRepository.LockFamilyOwnerForUpdate, familyID.Int64).Scan(&lockedFamilyID, &ownerID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return auth.ErrAccountFamilyChanged
+		}
+		if err != nil {
+			return fmt.Errorf("lock account family: %w", err)
+		}
+	}
+	var email, role string
+	var currentFamilyID sql.NullInt64
+	if err := tx.QueryRowContext(ctx, LockAccountForDeletion, userID).Scan(&email, &currentFamilyID, &role); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return auth.ErrUserNotFound
+		}
+		return fmt.Errorf("lock account: %w", err)
+	}
+	if currentFamilyID != familyID {
+		return auth.ErrAccountFamilyChanged
 	}
 
-	var ownedGroups int
-	if err := tx.QueryRowContext(ctx, CountOwnedFamilyGroups, userID).Scan(&ownedGroups); err != nil {
-		return fmt.Errorf("check owned family groups: %w", err)
-	}
-	if ownedGroups > 0 {
-		return auth.ErrUserIsFamilyOwner
+	if ownerID == userID {
+		if successorUserID == 0 {
+			return auth.ErrUserIsFamilyOwner
+		}
+		if successorUserID == userID {
+			return auth.ErrInvalidAccountSuccessor
+		}
+		var successorID int64
+		err := tx.QueryRowContext(ctx, familyRepository.LockEligibleSuccessor, successorUserID, familyID.Int64).Scan(&successorID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return auth.ErrInvalidAccountSuccessor
+		}
+		if err != nil {
+			return fmt.Errorf("lock account successor: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, familyRepository.TransferFamilyOwnership, familyID.Int64, successorID); err != nil {
+			return fmt.Errorf("transfer family ownership: %w", err)
+		}
+	} else if successorUserID != 0 {
+		return auth.ErrAccountFamilyChanged
+	} else if familyID.Valid && role == "parent" {
+		var otherParents int
+		if err := tx.QueryRowContext(ctx, familyRepository.CountOtherParents, familyID.Int64, userID).Scan(&otherParents); err != nil {
+			return fmt.Errorf("count remaining family parents: %w", err)
+		}
+		if otherParents == 0 {
+			return family.ErrFamilyMustHaveParent
+		}
 	}
 
+	if _, err := tx.ExecContext(ctx, ReleaseUnfinishedTasks, userID); err != nil {
+		return fmt.Errorf("release unfinished tasks: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, DeleteMagicLinksByEmail, email); err != nil {
 		return fmt.Errorf("delete magic links: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, DeleteAuthSessionsByUser, userID); err != nil {
-		return fmt.Errorf("delete auth sessions: %w", err)
+	if _, err := tx.ExecContext(ctx, DeleteAccount, userID); err != nil {
+		return fmt.Errorf("delete user: %w", err)
 	}
-
-	anonymizedEmail := fmt.Sprintf("deleted-%d@deleted.invalid", userID)
-	var deletedUserID int64
-	if err := tx.QueryRowContext(ctx, AnonymizeUser, userID, anonymizedEmail).Scan(&deletedUserID); err != nil {
-		return fmt.Errorf("anonymize user: %w", err)
-	}
-
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit account deletion transaction: %w", err)
 	}

@@ -12,19 +12,20 @@ import (
 )
 
 type fakeRepository struct {
-	user              *models.User
-	createdTokenHash  string
-	createdAt         time.Time
-	expiresAt         time.Time
-	rotatedOldHash    string
-	rotatedNewHash    string
-	revokedTokenHash  string
-	rotateErr         error
-	rotateCallCount   int
-	createSessionErr  error
-	createSessionCall int
-	deletedUserID     int64
-	deleteErr         error
+	user                   *models.User
+	createdTokenHash       string
+	createdAt              time.Time
+	expiresAt              time.Time
+	rotatedOldHash         string
+	rotatedNewHash         string
+	revokedTokenHash       string
+	rotateErr              error
+	rotateCallCount        int
+	createSessionErr       error
+	createSessionCall      int
+	deletedUserID          int64
+	deletedUserSuccessorID int64
+	deleteErr              error
 }
 
 func (r *fakeRepository) CreateMagicLink(context.Context, string, string, time.Time) error {
@@ -66,8 +67,9 @@ func (r *fakeRepository) RevokeSession(_ context.Context, tokenHash string, _ ti
 	return nil
 }
 
-func (r *fakeRepository) DeleteUser(_ context.Context, userID int64) error {
+func (r *fakeRepository) DeleteUser(_ context.Context, userID, successorUserID int64) error {
 	r.deletedUserID = userID
+	r.deletedUserSuccessorID = successorUserID
 	return r.deleteErr
 }
 
@@ -187,8 +189,11 @@ func TestDeleteAccountDelegatesToRepository(t *testing.T) {
 	repository := &fakeRepository{}
 	service := newTestService(t, repository)
 
-	if err := service.DeleteAccount(context.Background(), 42); err != nil {
+	if err := service.DeleteAccount(context.Background(), 42, 17); err != nil {
 		t.Fatalf("delete account: %v", err)
+	}
+	if repository.deletedUserSuccessorID != 17 {
+		t.Fatalf("unexpected successor ID: %d", repository.deletedUserSuccessorID)
 	}
 	if repository.deletedUserID != 42 {
 		t.Fatalf("expected repository DeleteUser called with userID 42, got %d", repository.deletedUserID)
@@ -199,7 +204,7 @@ func TestDeleteAccountPropagatesFamilyOwnerError(t *testing.T) {
 	repository := &fakeRepository{deleteErr: auth.ErrUserIsFamilyOwner}
 	service := newTestService(t, repository)
 
-	err := service.DeleteAccount(context.Background(), 42)
+	err := service.DeleteAccount(context.Background(), 42, 0)
 	if !errors.Is(err, auth.ErrUserIsFamilyOwner) {
 		t.Fatalf("expected ErrUserIsFamilyOwner, got %v", err)
 	}

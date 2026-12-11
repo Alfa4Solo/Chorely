@@ -64,28 +64,21 @@ const (
 		  AND rt.token_hash = $1
 		  AND s.revoked_at IS NULL
 	`
-	CountOwnedFamilyGroups = `
-		SELECT COUNT(*)
-		FROM family_groups
-		WHERE owner_user_id = $1
-	`
-	DeleteMagicLinksByEmail = `
-		DELETE FROM magic_links
-		WHERE email = $1
-	`
-	DeleteAuthSessionsByUser = `
-		DELETE FROM auth_sessions
-		WHERE user_id = $1
-	`
-	AnonymizeUser = `
-		UPDATE users
-		SET email = $2,
-		    email_verified = FALSE,
-		    name = '',
-		    role_display_name = NULL,
-		    family_group_id = NULL,
-		    family_joined_at = NULL
-		WHERE user_id = $1
-		RETURNING user_id
-	`
+	GetAccountFamily       = `SELECT family_group_id FROM users WHERE user_id = $1`
+	LockAccountForDeletion = `
+        SELECT u.email, u.family_group_id, r.code
+        FROM users u JOIN roles r ON r.role_id = u.role_id
+        WHERE u.user_id = $1
+        FOR UPDATE OF u
+    `
+	AccountExists           = `SELECT EXISTS (SELECT 1 FROM users WHERE user_id = $1)`
+	DeleteMagicLinksByEmail = `DELETE FROM magic_links WHERE email = $1`
+	ReleaseUnfinishedTasks  = `
+        UPDATE tasks
+        SET assignee_id = NULL, status = 'todo', updated_at = CURRENT_TIMESTAMP
+        WHERE assignee_id = $1
+          AND status IN ('in_progress', 'pending_approve')
+          AND deleted_at IS NULL
+    `
+	DeleteAccount = `DELETE FROM users WHERE user_id = $1`
 )

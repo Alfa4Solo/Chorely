@@ -227,7 +227,7 @@ func (h *Handler) taskAction(w http.ResponseWriter, r *http.Request, action func
 type taskResponse struct {
 	TaskID        int64     `json:"taskId"`
 	FamilyGroupID int64     `json:"familyGroupId"`
-	CreatorID     int64     `json:"creatorId"`
+	CreatorID     *int64    `json:"creatorId"`
 	AssigneeID    *int64    `json:"assigneeId"`
 	Name          string    `json:"name"`
 	Description   *string   `json:"description"`

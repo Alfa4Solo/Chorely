@@ -181,7 +181,7 @@ func (h *Handler) wishAction(w http.ResponseWriter, r *http.Request, action func
 type wishResponse struct {
 	WishID        int64      `json:"wishId"`
 	FamilyGroupID int64      `json:"familyGroupId"`
-	CreatedBy     int64      `json:"createdBy"`
+	CreatedBy     *int64     `json:"createdBy"`
 	Title         string     `json:"title"`
 	Description   *string    `json:"description"`
 	Price         int        `json:"price"`

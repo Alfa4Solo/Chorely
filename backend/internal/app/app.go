@@ -69,8 +69,9 @@ func Run(cfg *config.Config) (*App, error) {
 		return nil, fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
 
+	authRepo := repository.NewAuthRepository(db)
 	authService, err := service.NewService(
-		repository.NewAuthRepository(db),
+		authRepo,
 		mailer,
 		cfg.MagicLinkBaseURL,
 		cfg.JWTSecret,
@@ -123,18 +124,19 @@ func Run(cfg *config.Config) (*App, error) {
 	wishHandler := wishHTTP.NewHandler(wishSvc, logger)
 
 	mux := http.NewServeMux()
+	requireAuth := middleware.RequireAuth([]byte(cfg.JWTSecret), authRepo.UserExists)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	authHTTP.MapAuthRoutes(mux, authHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders)
-	familyHTTP.MapFamilyRoutes(mux, familyHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)), cfg.TrustProxyHeaders, familyHTTP.Subroutes{
+	authHTTP.MapAuthRoutes(mux, authHandler, requireAuth, cfg.TrustProxyHeaders)
+	familyHTTP.MapFamilyRoutes(mux, familyHandler, requireAuth, cfg.TrustProxyHeaders, familyHTTP.Subroutes{
 		Rating:        pointsHandler.GetRating,
 		History:       pointsHandler.GetHistory,
 		SettingsGet:   settingsHandler.GetSettings,
 		SettingsPatch: settingsHandler.UpdateSettings,
 	})
-	taskHTTP.MapTaskRoutes(mux, taskHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)))
-	wishHTTP.MapWishRoutes(mux, wishHandler, middleware.RequireAuth([]byte(cfg.JWTSecret)))
+	taskHTTP.MapTaskRoutes(mux, taskHandler, requireAuth)
+	wishHTTP.MapWishRoutes(mux, wishHandler, requireAuth)
 
 	httpServer, err := server.New(cfg, logger, mux)
 	if err != nil {

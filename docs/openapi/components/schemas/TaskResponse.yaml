@@ -10,6 +10,7 @@ properties:
   creatorId:
     type: integer
     format: int64
+    nullable: true
   assigneeId:
     type: integer
     format: int64
