@@ -193,10 +193,15 @@ type wishResponse struct {
 }
 
 func wishResponseFromModel(item *models.Wish) wishResponse {
+	// Older Android builds require a number. Zero does not identify a user.
+	var createdBy int64
+	if item.CreatedBy != nil {
+		createdBy = *item.CreatedBy
+	}
 	return wishResponse{
 		WishID:        item.ID,
 		FamilyGroupID: item.FamilyGroupID,
-		CreatedBy:     item.CreatedBy,
+		CreatedBy:     createdBy,
 		Title:         item.Title,
 		Description:   item.Description,
 		Price:         item.Price,

@@ -4,6 +4,7 @@ import (
 	"chorly/m/internal/auth"
 	"chorly/m/internal/auth/service"
 	"chorly/m/internal/auth/token"
+	"chorly/m/internal/family"
 	"chorly/m/internal/middleware"
 	"chorly/m/internal/models"
 	"encoding/json"
@@ -12,6 +13,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -242,13 +245,39 @@ func (h *Handler) DeleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := h.service.DeleteAccount(r.Context(), userID)
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректные данные запроса")
+		return
+	}
+	var successorUserID int64
+	if values, supplied := query["successorUserId"]; supplied {
+		successorUserID, err = strconv.ParseInt(values[0], 10, 64)
+		if len(values) != 1 || err != nil || successorUserID <= 0 {
+			h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Укажите корректный идентификатор нового владельца")
+			return
+		}
+	}
+
+	err = h.service.DeleteAccount(r.Context(), userID, successorUserID)
 	if errors.Is(err, auth.ErrUserNotFound) {
 		h.writeError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Пользователь не найден")
 		return
 	}
 	if errors.Is(err, auth.ErrUserIsFamilyOwner) {
-		h.writeError(w, r, http.StatusConflict, "FAMILY_OWNER", "Вы владелец семьи. Сначала передайте права владельца или удалите семью")
+		h.writeError(w, r, http.StatusConflict, "FAMILY_OWNER", "Выберите другого родителя для передачи прав владельца или удалите семью отдельным действием")
+		return
+	}
+	if errors.Is(err, auth.ErrInvalidAccountSuccessor) {
+		h.writeError(w, r, http.StatusConflict, "INVALID_SUCCESSOR", "Выбранный участник больше не может стать владельцем")
+		return
+	}
+	if errors.Is(err, family.ErrFamilyMustHaveParent) {
+		h.writeError(w, r, http.StatusConflict, "FAMILY_MUST_HAVE_PARENT", "Перед удалением аккаунта назначьте владельцу семьи роль родителя")
+		return
+	}
+	if errors.Is(err, auth.ErrAccountFamilyChanged) {
+		h.writeError(w, r, http.StatusConflict, "FAMILY_CHANGED", "Состав семьи изменился. Обновите данные и подтвердите удаление заново")
 		return
 	}
 	if err != nil {

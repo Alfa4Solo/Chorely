@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,7 +66,9 @@ fun ProfileScreen(
     canManageRoles: Boolean = false,
     onChangeRole: (String) -> Unit = {},
     isChangingRole: Boolean = false,
-    roleChangeError: String? = null
+    roleChangeError: String? = null,
+    hasFamily: Boolean = true,
+    onDeleteAccount: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isOwnProfile = member.userId == currentUserId
@@ -341,20 +345,22 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Surface(
-                color = if (member.isOwner) ProfileYellow else ProfileMint,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(
-                    text = if (member.isOwner) "Владелец" else roleText,
-                    modifier = Modifier.padding(
-                        horizontal = 18.dp,
-                        vertical = 8.dp
-                    ),
-                    color = ProfileDark,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            if (hasFamily) {
+                Surface(
+                    color = if (member.isOwner) ProfileYellow else ProfileMint,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        text = if (member.isOwner) "Владелец" else roleText,
+                        modifier = Modifier.padding(
+                            horizontal = 18.dp,
+                            vertical = 8.dp
+                        ),
+                        color = ProfileDark,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
 
@@ -413,47 +419,61 @@ fun ProfileScreen(
                     fontWeight = FontWeight.Medium
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
-                HorizontalDivider(color = ProfileDivider)
-                Spacer(modifier = Modifier.height(18.dp))
+                if (hasFamily) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    HorizontalDivider(color = ProfileDivider)
+                    Spacer(modifier = Modifier.height(18.dp))
 
-                Text(
-                    text = "Роль в семье",
-                    color = ProfileMuted,
-                    fontSize = 13.sp
-                )
+                    Text(
+                        text = "Роль в семье",
+                        color = ProfileMuted,
+                        fontSize = 13.sp
+                    )
 
-                Spacer(modifier = Modifier.height(5.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
-                Text(
-                    text = if (member.isOwner) "Владелец" else roleText,
-                    color = ProfileDark,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                    Text(
+                        text = if (member.isOwner) "Владелец" else roleText,
+                        color = ProfileDark,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
 
-                if (canManageRoles) {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    if (canManageRoles) {
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                    Button(
-                        onClick = {
-                            showRoleDialog = true
-                        },
-                        enabled = !isChangingRole,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Изменить роль")
-                    }
+                        Button(
+                            onClick = {
+                                showRoleDialog = true
+                            },
+                            enabled = !isChangingRole,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Изменить роль")
+                        }
 
-                    if (roleChangeError != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = roleChangeError,
-                            color = Color(0xFFB3261E),
-                            fontSize = 13.sp
-                        )
+                        if (roleChangeError != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = roleChangeError,
+                                color = Color(0xFFB3261E),
+                                fontSize = 13.sp
+                            )
+                        }
                     }
                 }
+            }
+        }
+
+        if (isOwnProfile && onDeleteAccount != null) {
+            Spacer(modifier = Modifier.height(20.dp))
+            OutlinedButton(
+                onClick = onDeleteAccount,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB3261E))
+            ) {
+                Text("Удалить аккаунт", fontWeight = FontWeight.SemiBold)
             }
         }
 

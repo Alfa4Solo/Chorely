@@ -38,22 +38,34 @@ patch:
       $ref: "../components/responses/Unauthorized.yaml"
 delete:
   operationId: deleteUserAccount
-  summary: Удаление аккаунта текущего пользователя (152-ФЗ / требование RuStore)
+  summary: Удалить свой аккаунт
   description: |
-    Персональные данные (email, имя, привязка к семье) анонимизируются, сессии и
-    refresh-токены удаляются. Контент семейной группы сохраняется у семьи.
-    Если пользователь — владелец семейной группы, удаление невозможно: сначала
-    нужно передать права владельца или удалить семью.
+    Удаляет аккаунт, ссылки для входа, сессии и refresh-токены. Уже выданные access-токены
+    перестают давать доступ. Задачи, желания, покупки и история очков остаются у семьи
+    без ссылок на удалённого пользователя. Незавершённые задачи этого исполнителя
+    можно взять заново, завершённые остаются в истории.
+    Владелец передаёт права другому родителю через successorUserId в той же транзакции.
+    Владелец без преемника получает 409. Удаление семьи выполняется отдельной операцией.
   tags: [User]
   security:
     - bearerAuth: []
+  parameters:
+    - name: successorUserId
+      in: query
+      description: ID другого родителя этой семьи при удалении аккаунта владельца.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
   responses:
     "204":
       description: Аккаунт удалён
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
     "401":
       $ref: "../components/responses/Unauthorized.yaml"
     "409":
-      description: Пользователь является владельцем семейной группы
+      description: FAMILY_OWNER, INVALID_SUCCESSOR, FAMILY_MUST_HAVE_PARENT или FAMILY_CHANGED. Удаление не выполнено.
       content:
         application/json:
           schema:

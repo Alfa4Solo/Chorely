@@ -10,6 +10,8 @@ properties:
   createdBy:
     type: integer
     format: int64
+    minimum: 0
+    description: ID автора. Значение 0 означает, что автор отвязан от записи.
   title:
     type: string
   description:

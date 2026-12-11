@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,8 @@ private val ChorlyText = Color(0xFF30205C)
 @Composable
 fun FamilyOnboardingScreen(
     onCreateFamily: () -> Unit,
-    onJoinFamily: () -> Unit
+    onJoinFamily: () -> Unit,
+    onProfile: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -146,6 +148,12 @@ fun FamilyOnboardingScreen(
             color = ChorlyText.copy(alpha = 0.7f),
             textAlign = TextAlign.Center
         )
+
+        if (onProfile != null) {
+            TextButton(onClick = onProfile) {
+                Text("Профиль", color = ChorlyPurple)
+            }
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
     }

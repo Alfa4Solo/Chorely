@@ -239,6 +239,11 @@ type taskResponse struct {
 }
 
 func taskResponseFromModel(item *models.Task) taskResponse {
+	// Older Android builds require a number. Zero does not identify a user.
+	var creatorID int64
+	if item.CreatorID != nil {
+		creatorID = *item.CreatorID
+	}
 	var dueAt *string
 	if item.DueAt != nil {
 		value := item.DueAt.Format(dateLayout)
@@ -247,7 +252,7 @@ func taskResponseFromModel(item *models.Task) taskResponse {
 	return taskResponse{
 		TaskID:        item.ID,
 		FamilyGroupID: item.FamilyGroupID,
-		CreatorID:     item.CreatorID,
+		CreatorID:     creatorID,
 		AssigneeID:    item.AssigneeID,
 		Name:          item.TaskName,
 		Description:   item.Description,
