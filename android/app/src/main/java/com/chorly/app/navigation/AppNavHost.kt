@@ -4,6 +4,7 @@ package com.chorly.app.navigation
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import com.chorly.app.ui.auth.EmailScreen
 import com.chorly.app.ui.auth.NameScreen
 import com.chorly.app.ui.components.ChorlyBottomBar
 import com.chorly.app.ui.family.CreateFamilyScreen
+import com.chorly.app.ui.family.FamilyActions
 import com.chorly.app.ui.family.FamilyMembersScreen
 import com.chorly.app.ui.family.FamilyOnboardingScreen
 import com.chorly.app.ui.family.FamilyMemberUi
@@ -1190,6 +1192,32 @@ fun AppNavHost(authCompleted: Boolean = false) {
         composable(AppRoutes.SETTINGS) {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val isLoggedOut by settingsViewModel.isLoggedOut.collectAsState()
+            val familyViewModel: FamilyViewModel = hiltViewModel()
+            val familyState by familyViewModel.uiState.collectAsState()
+
+            LaunchedEffect(Unit) {
+                familyViewModel.loadFamilyManagement()
+            }
+
+            val familyActionInProgress = familyState.isLoading && familyState.family != null
+            BackHandler(enabled = familyActionInProgress) {}
+
+            LaunchedEffect(familyState.familyRemoved) {
+                if (familyState.familyRemoved) {
+                    createdFamily = null
+                    createdMembers = emptyList()
+                    createdRatings = emptyList()
+                    currentFamilyName = "Наша семья"
+                    wishToEdit = null
+                    wishToPurchase = null
+                    wishPurchaseCompleted = false
+
+                    navController.navigate(AppRoutes.FAMILY_ONBOARDING) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
 
             LaunchedEffect(isLoggedOut) {
                 if (isLoggedOut) {
@@ -1215,6 +1243,15 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 },
                 onLogout = {
                     settingsViewModel.logout()
+                },
+                actionsEnabled = !isLoggedOut && !familyState.familyRemoved && !familyActionInProgress,
+                familyActions = {
+                    FamilyActions(
+                        state = familyState,
+                        onLeave = familyViewModel::leaveFamily,
+                        onDelete = familyViewModel::deleteFamily,
+                        onReload = familyViewModel::loadFamilyManagement
+                    )
                 }
             )
         }

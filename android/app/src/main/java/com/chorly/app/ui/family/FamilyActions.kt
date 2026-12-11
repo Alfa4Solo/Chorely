@@ -1,0 +1,147 @@
+package com.chorly.app.ui.family
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+private enum class FamilyAction { Leave, Delete }
+
+@Composable
+fun FamilyActions(
+    state: FamilyUiState,
+    onLeave: (successorUserId: Long?, confirmDeletion: Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onReload: () -> Unit
+) {
+    if (state.isLoading) {
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
+    }
+    state.error?.let {
+        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 16.dp))
+    }
+
+    val family = state.family
+    if (family == null) {
+        if (state.error != null) {
+            TextButton(onClick = onReload) { Text("Обновить данные семьи") }
+        }
+        return
+    }
+
+    val isOwner = family.ownerId == state.currentUserId
+    val candidates = state.members.filter { it.role == "parent" && it.userId != state.currentUserId }
+    var action by remember(family.familyGroupId, isOwner, candidates) {
+        mutableStateOf<FamilyAction?>(null)
+    }
+    var successorUserId by remember(action) { mutableStateOf<Long?>(null) }
+
+    TextButton(onClick = { action = FamilyAction.Leave }, enabled = !state.isLoading) {
+        Text("Выйти из семьи")
+    }
+    if (isOwner) {
+        TextButton(onClick = { action = FamilyAction.Delete }, enabled = !state.isLoading) {
+            Text("Удалить семью", color = MaterialTheme.colorScheme.error)
+        }
+    }
+
+    val pendingAction = action ?: return
+    val delete = pendingAction == FamilyAction.Delete
+    val chooseSuccessor = !delete && isOwner && candidates.isNotEmpty()
+    val deleteOnLeave = !delete && isOwner && candidates.isEmpty()
+
+    AlertDialog(
+        onDismissRequest = { action = null },
+        title = {
+            Text(
+                when {
+                    delete -> "Удалить семью?"
+                    chooseSuccessor -> "Кому передать права владельца семьи?"
+                    else -> "Выйти из семьи?"
+                }
+            )
+        },
+        text = {
+            when {
+                delete -> Text(
+                    "Все участники потеряют доступ к семье. Задачи, желания и история очков будут удалены."
+                )
+                chooseSuccessor -> LazyColumn(
+                    modifier = Modifier.heightIn(max = 240.dp).selectableGroup()
+                ) {
+                    items(candidates, key = { it.userId }) { parent ->
+                        val selected = successorUserId == parent.userId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    onClick = { successorUserId = parent.userId },
+                                    role = Role.RadioButton
+                                )
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(parent.name.ifBlank { parent.email })
+                                if (parent.name.isNotBlank()) {
+                                    Text(parent.email, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+                deleteOnLeave -> Text(
+                    "Вы единственный родитель в семье. Если вы выйдете, семья, её задачи, желания " +
+                        "и история очков будут удалены. Чтобы сохранить семью, сначала назначьте " +
+                        "другого участника родителем."
+                )
+                else -> Text("Чтобы вернуться, вам понадобится приглашение.")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !state.isLoading && (!chooseSuccessor || successorUserId != null),
+                onClick = {
+                    action = null
+                    if (delete) onDelete() else onLeave(successorUserId, deleteOnLeave)
+                }
+            ) {
+                Text(
+                    when {
+                        delete -> "Удалить семью"
+                        chooseSuccessor -> "Передать права и выйти"
+                        deleteOnLeave -> "Выйти и удалить семью"
+                        else -> "Выйти"
+                    },
+                    color = if (delete || deleteOnLeave) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { action = null }) { Text("Отмена") }
+        }
+    )
+}
