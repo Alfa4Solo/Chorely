@@ -15,7 +15,7 @@ data class CreateWishRequest(
 data class WishResponse(
     val wishId: Long,
     val familyGroupId: Long,
-    val createdBy: Long,
+    val createdBy: Long?,
     val title: String,
     val description: String? = null,
     val price: Int,

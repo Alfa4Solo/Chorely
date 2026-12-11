@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.chorly.app.data.family.FamilyMemberResponse
 
 private enum class FamilyAction { Leave, Delete }
 
@@ -110,31 +111,8 @@ fun FamilyActions(
                 delete -> Text(
                     "Все участники потеряют доступ к семье. Задачи, желания и история очков будут удалены."
                 )
-                chooseSuccessor -> LazyColumn(
-                    modifier = Modifier.heightIn(max = 240.dp).selectableGroup()
-                ) {
-                    items(candidates, key = { it.userId }) { parent ->
-                        val selected = successorUserId == parent.userId
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = selected,
-                                    onClick = { successorUserId = parent.userId },
-                                    role = Role.RadioButton
-                                )
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = selected, onClick = null)
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Text(parent.name.ifBlank { parent.email })
-                                if (parent.name.isNotBlank()) {
-                                    Text(parent.email, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
+                chooseSuccessor -> FamilySuccessorPicker(candidates, successorUserId) {
+                    successorUserId = it
                 }
                 deleteOnLeave -> Text(
                     "Вы единственный родитель в семье. Если вы выйдете, семья, её задачи, желания " +
@@ -168,4 +146,36 @@ fun FamilyActions(
             TextButton(onClick = { action = null }) { Text("Отмена") }
         }
     )
+}
+
+@Composable
+internal fun FamilySuccessorPicker(
+    candidates: List<FamilyMemberResponse>,
+    successorUserId: Long?,
+    onSelect: (Long) -> Unit
+) {
+    LazyColumn(modifier = Modifier.heightIn(max = 240.dp).selectableGroup()) {
+        items(candidates, key = { it.userId }) { parent ->
+            val selected = successorUserId == parent.userId
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = selected,
+                        onClick = { onSelect(parent.userId) },
+                        role = Role.RadioButton
+                    )
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(parent.name.ifBlank { parent.email })
+                    if (parent.name.isNotBlank()) {
+                        Text(parent.email, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
 }

@@ -17,7 +17,7 @@ data class CreateTaskRequest(
 data class TaskResponse(
     val taskId: Long,
     val familyGroupId: Long,
-    val creatorId: Long,
+    val creatorId: Long?,
     val assigneeId: Long? = null,
     val name: String,
     val description: String? = null,

@@ -8,6 +8,7 @@ import com.chorly.app.data.remote.FamilyApi
 import com.chorly.app.data.remote.WishApi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,11 @@ class WishViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(WishesUiState())
     val uiState: StateFlow<WishesUiState> = _uiState.asStateFlow()
+
+    fun clearSession() {
+        viewModelScope.coroutineContext.cancelChildren()
+        _uiState.value = WishesUiState()
+    }
 
     fun loadWishes() {
         if (_uiState.value.isLoading) return

@@ -530,7 +530,8 @@ private fun TaskCard(
 
             Text(
                 text = when {
-                    task.assigneeId == null -> "Пока никто не взял"
+                    task.assigneeId == null && task.status == "done" -> "Удалённый участник"
+                    task.assigneeId == null -> "Не назначено"
                     else -> "Исполнитель: ${members.firstOrNull { it.userId == task.assigneeId }?.name ?: "участник семьи"}"
                 },
                 color = TasksMuted,

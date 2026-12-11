@@ -617,7 +617,7 @@ private fun HistoryRow(
                     )
 
                     Text(
-                        performer?.name ?: "Участник семьи",
+                        performer?.name ?: if (item.assigneeId == null) "Удалённый участник" else "Участник семьи",
                         color = PointsDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,

@@ -51,6 +51,8 @@ import com.chorly.app.data.wishes.WishResponse
 import com.chorly.app.ui.PrivacyPolicyScreen
 import com.chorly.app.ui.SettingsScreen
 import com.chorly.app.ui.SettingsViewModel
+import com.chorly.app.ui.auth.AccountDeletionDialog
+import com.chorly.app.ui.auth.AccountDeletionViewModel
 import com.chorly.app.ui.auth.AuthViewModel
 import com.chorly.app.ui.auth.CheckMailScreen
 import com.chorly.app.ui.auth.EmailScreen
@@ -126,6 +128,26 @@ fun AppNavHost(authCompleted: Boolean = false) {
     var wishPurchaseCompleted by rememberSaveable { mutableStateOf(false) }
     var showExistingFamilyDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    fun clearSessionAndOpenSignIn() {
+        enteredEmail = ""
+        currentFamilyName = "Наша семья"
+        createdFamily = null
+        createdMembers = emptyList()
+        createdRatings = emptyList()
+        wishToEdit = null
+        wishToPurchase = null
+        wishPurchaseCompleted = false
+        showExistingFamilyDialog = false
+        wishesViewModel.clearSession()
+        listOf(AppRoutes.FAMILY_MEMBERS, AppRoutes.TASKS, AppRoutes.POINTS, AppRoutes.WISHES)
+            .forEach { navController.clearBackStack(it) }
+
+        navController.navigate(AppRoutes.EMAIL) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
     }
 
     // Переключение между основными вкладками
@@ -385,12 +407,19 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
         // Выбор семейного действия
         composable(AppRoutes.FAMILY_ONBOARDING) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            val authState by authViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { authViewModel.restoreSession() }
+
             FamilyOnboardingScreen(
                 onCreateFamily = {
                     navController.navigate(AppRoutes.CREATE_FAMILY)
                 },
                 onJoinFamily = {
                     navController.navigate(AppRoutes.JOIN_FAMILY)
+                },
+                onProfile = authState.profile?.userId?.let { userId ->
+                    { navController.navigate(AppRoutes.profile(userId)) }
                 }
             )
         }
@@ -699,9 +728,19 @@ fun AppNavHost(authCompleted: Boolean = false) {
             val familyViewModel: FamilyViewModel = hiltViewModel()
             val familyState by familyViewModel.uiState.collectAsState()
 
-            LaunchedEffect(Unit) {
-                authViewModel.restoreSession()
-                familyViewModel.loadCurrentFamily()
+            val deletionViewModel: AccountDeletionViewModel = hiltViewModel()
+            val deletionState by deletionViewModel.state.collectAsState()
+            var showDeletionDialog by rememberSaveable { mutableStateOf(false) }
+
+            LaunchedEffect(Unit) { authViewModel.restoreSession() }
+            LaunchedEffect(authState.profile?.familyGroupId) {
+                if (authState.profile?.familyGroupId != null) familyViewModel.loadCurrentFamily()
+            }
+            LaunchedEffect(deletionState.isComplete) {
+                if (deletionState.isComplete) clearSessionAndOpenSignIn()
+            }
+            LaunchedEffect(showDeletionDialog) {
+                if (showDeletionDialog && deletionState.profile == null) deletionViewModel.loadAccount()
             }
 
             // Обновляем локальный список участников после загрузки семьи
@@ -752,11 +791,23 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 }
             }
 
-            val member = createdMembers.find {
-                it.userId == userId
-            }
-
             val currentProfile = authState.profile
+            val hasFamily = currentProfile?.familyGroupId != null
+            val member = if (hasFamily) {
+                createdMembers.firstOrNull { it.userId == userId }
+            } else {
+                currentProfile?.takeIf { it.userId == userId }?.let { profile ->
+                    FamilyMemberUi(
+                        userId = profile.userId,
+                        email = profile.email,
+                        name = profile.name,
+                        role = profile.role,
+                        roleDisplayName = profile.roleDisplayName,
+                        isOwner = false,
+                        familyJoinedAt = ""
+                    )
+                }
+            }
 
             val currentMember = createdMembers.firstOrNull {
                 it.userId == currentProfile?.userId
@@ -825,9 +876,30 @@ fun AppNavHost(authCompleted: Boolean = false) {
                             )
                         },
                         isChangingRole = familyState.isLoading,
-                        roleChangeError = familyState.error
+                        roleChangeError = familyState.error,
+                        hasFamily = hasFamily,
+                        onDeleteAccount = if (member.userId == currentProfile.userId) {
+                            {
+                                showDeletionDialog = true
+                                deletionViewModel.loadAccount()
+                            }
+                        } else null
                     )
                 }
+            }
+
+            if (showDeletionDialog) {
+                AccountDeletionDialog(
+                    state = deletionState,
+                    onDismiss = { showDeletionDialog = false },
+                    onDelete = deletionViewModel::deleteAccount,
+                    onManageFamily = {
+                        showDeletionDialog = false
+                        navController.navigate(AppRoutes.SETTINGS)
+                    },
+                    onRetry = deletionViewModel::loadAccount,
+                    onRetryLocalCleanup = deletionViewModel::retryLocalCleanup
+                )
             }
         }
 
@@ -968,14 +1040,15 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
             val childUserIds = childMembers.map { it.userId }.toSet()
             val visibleWishes = if (wishesState.isParent) {
-                wishesState.wishes.filter { it.createdBy in childUserIds }
+                wishesState.wishes.filter { it.createdBy == null || it.createdBy in childUserIds }
             } else {
                 wishesState.wishes.filter { it.createdBy == currentUserId }
             }
             val personalWishes = visibleWishes.map { wish ->
                 wish.toWishUi().copy(
                     authorName = if (wishesState.isParent) {
-                        childMembers.firstOrNull { it.userId == wish.createdBy }?.name
+                        if (wish.createdBy == null) "Удалённый участник"
+                        else childMembers.firstOrNull { it.userId == wish.createdBy }?.name
                     } else null
                 )
             }
@@ -993,7 +1066,9 @@ fun AppNavHost(authCompleted: Boolean = false) {
                             starBalance = personalBalance,
                             isParent = wishesState.isParent,
                             pendingApprovalCount = if (wishesState.isParent) {
-                                personalWishes.count { it.status.equals("pending", ignoreCase = true) }
+                                visibleWishes.count {
+                                    it.createdBy != null && it.status.equals("pending", ignoreCase = true)
+                                }
                             } else 0,
                             onAddWish = {
                                 if (!wishesState.isParent) {
@@ -1220,21 +1295,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
 
             LaunchedEffect(isLoggedOut) {
-                if (isLoggedOut) {
-                    enteredEmail = ""
-                    createdFamily = null
-                    createdMembers = emptyList()
-                    createdRatings = emptyList()
-                    wishToEdit = null
-                    currentFamilyName = "Наша семья"
-
-                    navController.navigate(AppRoutes.EMAIL) {
-                        popUpTo(navController.graph.id) {
-                            inclusive = true
-                        }
-                        launchSingleTop = true
-                    }
-                }
+                if (isLoggedOut) clearSessionAndOpenSignIn()
             }
 
             SettingsScreen(
