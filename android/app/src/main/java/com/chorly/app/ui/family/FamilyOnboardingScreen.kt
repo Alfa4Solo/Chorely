@@ -101,6 +101,15 @@ fun FamilyOnboardingScreen(
 
         Spacer(modifier = Modifier.height(28.dp))
 
+        Text(
+            text = "Создайте новую семью — или войдите в уже существующую по коду приглашения от её участника",
+            fontSize = 14.sp,
+            color = ChorlyText.copy(alpha = 0.75f),
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         // Создать семью
         Button(
             onClick = onCreateFamily,

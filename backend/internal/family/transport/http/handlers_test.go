@@ -80,6 +80,13 @@ func (r *fakeRepository) UpdateMemberRoleName(_ context.Context, _, _, _ int64, 
 	return r.member, nil
 }
 
+func (r *fakeRepository) UpdateFamilyName(_ context.Context, _, _ int64, name string) (*models.Family, error) {
+	if r.family != nil {
+		r.family.Name = name
+	}
+	return r.family, nil
+}
+
 func (r *fakeRepository) DeleteFamily(_ context.Context, userID, familyID int64) error {
 	return r.delete(userID, familyID)
 }

@@ -25,6 +25,7 @@ func MapFamilyRoutes(mux *http.ServeMux, handler *Handler, requireAuth func(http
 	}))
 	familyMux.Handle("/", methodHandler(http.MethodPost, http.HandlerFunc(handler.CreateFamily)))
 	familyMux.Handle("POST /join", joinLimiter(http.HandlerFunc(handler.JoinFamily)))
+	familyMux.HandleFunc("PATCH /{familyGroupId}", handler.RenameFamily)
 	familyMux.HandleFunc("PATCH /{familyGroupId}/members/{userId}/role", handler.UpdateMemberRole)
 	familyMux.HandleFunc("PATCH /{familyGroupId}/members/{userId}/role-name", handler.UpdateMemberRoleName)
 	familyMux.HandleFunc("DELETE /{familyGroupId}/members/me", handler.LeaveFamily)

@@ -183,6 +183,37 @@ func (h *Handler) UpdateMemberRoleName(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, memberResponseFromModel(member))
 }
 
+func (h *Handler) RenameFamily(w http.ResponseWriter, r *http.Request) {
+	familyGroupID, ok := h.pathInt64(w, r, "familyGroupId")
+	if !ok {
+		return
+	}
+
+	var request struct {
+		Name string `json:"name"`
+	}
+	if err := decodeJSON(w, r, &request); err != nil || strings.TrimSpace(request.Name) == "" {
+		h.writeError(w, r, http.StatusBadRequest, "BAD_REQUEST", "Некорректное тело запроса")
+		return
+	}
+
+	userID, ok := h.authenticatedUserID(w, r)
+	if !ok {
+		return
+	}
+
+	familyGroup, err := h.service.RenameFamily(r.Context(), userID, familyGroupID, request.Name)
+	if h.writeServiceError(w, r, err, "rename family failed") {
+		return
+	}
+
+	_, member, err := h.service.GetFamily(r.Context(), userID, familyGroupID)
+	if h.writeServiceError(w, r, err, "load renamed family failed") {
+		return
+	}
+	h.writeJSON(w, r, familyResponseFromModel(familyGroup, member))
+}
+
 func (h *Handler) LeaveFamily(w http.ResponseWriter, r *http.Request) {
 	familyGroupID, ok := h.pathInt64(w, r, "familyGroupId")
 	if !ok {

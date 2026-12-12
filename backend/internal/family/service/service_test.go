@@ -43,6 +43,11 @@ type fakeRepository struct {
 	roleNameMemberID    int64
 	roleName            *string
 
+	renameCall     int
+	renameUserID   int64
+	renameFamilyID int64
+	renameName     string
+
 	leaveCall      int
 	leaveUserID    int64
 	leaveFamilyID  int64
@@ -79,6 +84,14 @@ func (r *fakeRepository) JoinFamily(_ context.Context, userID int64, inviteCode 
 	r.joinInviteCode = inviteCode
 	r.joinNow = now
 	return r.member, r.err
+}
+
+func (r *fakeRepository) UpdateFamilyName(_ context.Context, requesterID, familyGroupID int64, name string) (*models.Family, error) {
+	r.renameCall++
+	r.renameUserID = requesterID
+	r.renameFamilyID = familyGroupID
+	r.renameName = name
+	return r.family, r.err
 }
 
 func (r *fakeRepository) ListMembers(context.Context, int64) ([]models.FamilyMember, error) {
@@ -229,6 +242,32 @@ func TestUpdateMemberRoleNormalizesAndValidatesRole(t *testing.T) {
 	}
 	if repository.roleCall != 1 {
 		t.Fatalf("repository must not be called for an invalid role: %d calls", repository.roleCall)
+	}
+}
+
+func TestRenameFamilyTrimsAndValidatesName(t *testing.T) {
+	repository := &fakeRepository{family: &models.Family{ID: 7}}
+	service := newTestService(t, repository)
+
+	if _, err := service.RenameFamily(context.Background(), 1, 7, "  Семья Ивановых  "); err != nil {
+		t.Fatalf("rename family: %v", err)
+	}
+	if repository.renameName != "Семья Ивановых" {
+		t.Fatalf("family name was not trimmed: %q", repository.renameName)
+	}
+	if repository.renameUserID != 1 || repository.renameFamilyID != 7 {
+		t.Fatalf("unexpected rename args: %d/%d", repository.renameUserID, repository.renameFamilyID)
+	}
+
+	for _, name := range []string{"", "   ", strings.Repeat("a", maxFamilyNameLength+1)} {
+		repository := &fakeRepository{}
+		service := newTestService(t, repository)
+		if _, err := service.RenameFamily(context.Background(), 1, 7, name); !errors.Is(err, family.ErrInvalidInput) {
+			t.Fatalf("expected ErrInvalidInput, got %v", err)
+		}
+		if repository.renameCall != 0 {
+			t.Fatal("repository must not be called for an invalid family name")
+		}
 	}
 }
 

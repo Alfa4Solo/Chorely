@@ -259,6 +259,26 @@ class FamilyViewModel @Inject constructor(
         removeFromFamily(familyApi::deleteFamily)
     }
 
+    fun renameFamily(name: String) {
+        val state = _uiState.value
+        val familyGroupId = state.family?.familyGroupId ?: return
+        if (state.isLoading) return
+
+        viewModelScope.launch {
+            _uiState.value = state.copy(isLoading = true, error = null)
+            try {
+                familyApi.renameFamily(familyGroupId, name.trim())
+                _uiState.value = fetchFamilyManagement()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val error = (exception as? FamilyApiException)?.message
+                    ?: "Не удалось переименовать семью. Попробуйте ещё раз."
+                _uiState.value = state.copy(isLoading = false, error = error)
+            }
+        }
+    }
+
     private fun removeFromFamily(request: suspend (Long) -> Unit) {
         val state = _uiState.value
         val familyGroupId = state.family?.familyGroupId ?: return

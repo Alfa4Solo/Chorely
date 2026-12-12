@@ -12,6 +12,9 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 
 class TaskApi @Inject constructor(
@@ -56,5 +59,28 @@ class TaskApi @Inject constructor(
     // Отклонить выполнение (для родителя)
     suspend fun rejectTask(taskId: Long) {
         client.patch("tasks/$taskId/reject")
+    }
+
+    // Редактирование задачи. Null-поля отправляем явно (JsonNull):
+    // backend трактует их как «очистить поле», а не «не трогать».
+    suspend fun updateTask(
+        taskId: Long,
+        name: String,
+        description: String?,
+        points: Int,
+        assigneeId: Long?,
+        dueAt: String?
+    ) {
+        val body = buildJsonObject {
+            put("name", name)
+            put("points", points)
+            if (description == null) put("description", JsonNull) else put("description", description)
+            if (assigneeId == null) put("assigneeId", JsonNull) else put("assigneeId", assigneeId)
+            if (dueAt == null) put("dueAt", JsonNull) else put("dueAt", dueAt)
+        }
+        client.patch("tasks/$taskId") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
     }
 }

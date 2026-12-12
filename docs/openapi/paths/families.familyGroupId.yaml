@@ -62,3 +62,44 @@ delete:
         application/json:
           schema:
             $ref: "../components/schemas/Error.yaml"
+patch:
+  operationId: renameFamily
+  summary: Переименовать семью
+  description: Меняет название семьи. Доступно только участникам с ролью parent.
+  tags: [Family]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: familyGroupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required: [name]
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 100
+  responses:
+    "200":
+      description: Семья переименована
+      content:
+        application/json:
+          schema:
+            $ref: "../components/schemas/FamilyResponse.yaml"
+    "400":
+      $ref: "../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../components/responses/NotFound.yaml"

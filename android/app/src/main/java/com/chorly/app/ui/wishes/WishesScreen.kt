@@ -319,7 +319,7 @@ fun WishesScreen(
 
                                     Spacer(Modifier.weight(1f))
 
-                                    if (!isParent && !isApproved) {
+                                    if (!isApproved) {
                                         IconButton(
                                             onClick = { onEditWish(wish) },
                                             modifier = Modifier.size(34.dp)

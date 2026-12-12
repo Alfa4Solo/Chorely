@@ -216,6 +216,24 @@ func (r *FamilyRepository) UpdateMemberRoleName(ctx context.Context, requesterID
 	return updated, nil
 }
 
+func (r *FamilyRepository) UpdateFamilyName(ctx context.Context, requesterID, familyGroupID int64, name string) (*models.Family, error) {
+	tx, err := r.beginMemberUpdate(ctx, requesterID, familyGroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	familyGroup, err := scanFamily(tx.QueryRowContext(ctx, UpdateFamilyName, familyGroupID, name))
+	if err != nil {
+		return nil, fmt.Errorf("update family name: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit family name transaction: %w", err)
+	}
+	return familyGroup, nil
+}
+
 func (r *FamilyRepository) LeaveFamily(ctx context.Context, userID, familyGroupID, successorID int64, confirmDeletion bool) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

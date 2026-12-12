@@ -85,10 +85,12 @@ func (r *WishRepository) UpdateWish(ctx context.Context, userID, wishID int64, i
 	if err != nil {
 		return nil, err
 	}
-	if _, err := getMemberRole(ctx, tx, userID, item.FamilyGroupID); err != nil {
+	role, err := getMemberRole(ctx, tx, userID, item.FamilyGroupID)
+	if err != nil {
 		return nil, err
 	}
-	if item.CreatedBy == nil || *item.CreatedBy != userID {
+	// Родитель может править pending-желания детей, ребёнок — только свои.
+	if role != "parent" && (item.CreatedBy == nil || *item.CreatedBy != userID) {
 		return nil, wish.ErrForbidden
 	}
 	if item.Status != wish.StatusPending {

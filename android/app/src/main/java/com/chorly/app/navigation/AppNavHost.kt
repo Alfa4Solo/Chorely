@@ -3,6 +3,7 @@ package com.chorly.app.navigation
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -161,6 +162,14 @@ fun AppNavHost(authCompleted: Boolean = false) {
         }
     }
 
+    // После входа по magic link смотрим на профиль и ведём туда,
+    // где реально нужен пользователь: вернувшийся попадает сразу
+    // в свою семью, без повторного онбординга.
+    val postAuthViewModel: AuthViewModel = hiltViewModel()
+    val postAuthState by postAuthViewModel.uiState.collectAsState()
+    val postAuthFamilyViewModel: FamilyViewModel = hiltViewModel()
+    val postAuthFamilyState by postAuthFamilyViewModel.uiState.collectAsState()
+
     LaunchedEffect(authCompleted) {
         if (authCompleted) {
             enteredEmail = ""
@@ -170,12 +179,75 @@ fun AppNavHost(authCompleted: Boolean = false) {
             createdRatings = emptyList()
             showExistingFamilyDialog = false
 
-            navController.navigate(AppRoutes.NAME) {
-                popUpTo(navController.graph.id) {
-                    inclusive = true
-                }
+            postAuthViewModel.resetState()
+            postAuthViewModel.restoreSession()
+        }
+    }
+
+    LaunchedEffect(authCompleted, postAuthState.sessionChecked, postAuthState.profile) {
+        if (!authCompleted || !postAuthState.sessionChecked) return@LaunchedEffect
+
+        val profile = postAuthState.profile
+        val destination = when {
+            profile == null -> AppRoutes.EMAIL
+            profile.name.isBlank() -> AppRoutes.NAME
+            profile.familyGroupId == null -> AppRoutes.FAMILY_ONBOARDING
+            else -> null
+        }
+
+        if (destination != null) {
+            navController.navigate(destination) {
+                popUpTo(navController.graph.id) { inclusive = true }
                 launchSingleTop = true
             }
+        } else {
+            postAuthFamilyViewModel.loadCurrentFamily()
+        }
+    }
+
+    LaunchedEffect(postAuthFamilyState.family) {
+        val family = postAuthFamilyState.family
+        if (!authCompleted || family == null) return@LaunchedEffect
+        if (postAuthState.profile?.familyGroupId == null) return@LaunchedEffect
+
+        createdFamily = family
+        currentFamilyName = family.name
+
+        createdMembers = postAuthFamilyState.members.map { member ->
+            FamilyMemberUi(
+                userId = member.userId,
+                email = member.email,
+                name = member.name,
+                role = member.role,
+                roleDisplayName = member.roleDisplayName ?: member.role,
+                isOwner = member.isOwner,
+                familyJoinedAt = member.familyJoinedAt
+            )
+        }
+
+        createdRatings = postAuthFamilyState.ratings.map { rating ->
+            FamilyRatingUi(
+                userId = rating.userId,
+                name = rating.name,
+                roleDisplayName = rating.roleDisplayName ?: "",
+                points = rating.points,
+                rank = rating.rank
+            )
+        }
+
+        navController.navigate(AppRoutes.FAMILY_MEMBERS) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    LaunchedEffect(postAuthState.error) {
+        if (authCompleted && postAuthState.error != null) {
+            Toast.makeText(
+                context,
+                "Не удалось проверить вход. Проверьте интернет.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -347,22 +419,46 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
             val authViewModel: AuthViewModel = hiltViewModel(emailEntry)
 
+            // «Назад» возвращает на ввод email, а не закрывает приложение.
+            BackHandler {
+                authViewModel.resetState()
+                navController.popBackStack()
+            }
+
+            // Список установленных почтовых приложений для собственного меню выбора.
+            var mailAppChoices by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+
             CheckMailScreen(
                 email = enteredEmail,
                 onOpenMail = {
-                    val emailIntent = Intent.makeMainSelectorActivity(
+                    val selector = Intent.makeMainSelectorActivity(
                         Intent.ACTION_MAIN,
                         Intent.CATEGORY_APP_EMAIL
                     )
-
-                    try {
-                        context.startActivity(emailIntent)
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(
+                    val packageManager = context.packageManager
+                    // Системный chooser молча открывает почту по умолчанию,
+                    // поэтому собираем список сами и показываем своё меню.
+                    val apps = packageManager
+                        .queryIntentActivities(selector, PackageManager.MATCH_ALL)
+                        .map { resolveInfo ->
+                            resolveInfo.loadLabel(packageManager).toString() to
+                                resolveInfo.activityInfo.packageName
+                        }
+                        .distinctBy { it.second }
+                        .sortedBy { it.first.lowercase() }
+                    when {
+                        apps.isEmpty() -> Toast.makeText(
                             context,
                             "На устройстве не найдено почтовое приложение",
                             Toast.LENGTH_SHORT
                         ).show()
+                        apps.size == 1 -> {
+                            val launch = packageManager.getLaunchIntentForPackage(apps.first().second)
+                            if (launch != null) {
+                                context.startActivity(launch)
+                            }
+                        }
+                        else -> mailAppChoices = apps
                     }
                 },
                 onChangeEmail = {
@@ -370,6 +466,47 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     navController.popBackStack()
                 }
             )
+
+            if (mailAppChoices.isNotEmpty()) {
+                AlertDialog(
+                    onDismissRequest = { mailAppChoices = emptyList() },
+                    title = { Text("Выберите почтовое приложение") },
+                    text = {
+                        Column {
+                            mailAppChoices.forEach { (label, packageName) ->
+                                TextButton(
+                                    onClick = {
+                                        mailAppChoices = emptyList()
+                                        val launch = context.packageManager
+                                            .getLaunchIntentForPackage(packageName)
+                                        if (launch != null) {
+                                            context.startActivity(launch)
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Не удалось открыть $label",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = label,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { mailAppChoices = emptyList() }) {
+                            Text("Отмена")
+                        }
+                    }
+                )
+            }
         }
 
         // Ввод имени
@@ -958,6 +1095,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
             } else {
                 TasksScreen(
                     familyGroupId = familyGroupId,
+                    currentUserId = profile.userId,
                     isParent = profile.role.equals(
                         "PARENT",
                         ignoreCase = true
@@ -1084,10 +1222,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
                                 }
                             },
                             onEditWish = { wish ->
-                                if (!wishesState.isParent) {
-                                    wishToEdit = wish
-                                    navController.navigate(AppRoutes.ADD_WISH)
-                                }
+                                wishToEdit = wish
+                                navController.navigate(AppRoutes.ADD_WISH)
                             },
                             onWishClick = { wishId ->
                                 if (!wishesState.isParent && wishesState.wishes.any {
@@ -1274,6 +1410,10 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 familyViewModel.loadFamilyManagement()
             }
 
+            LaunchedEffect(familyState.family?.name) {
+                familyState.family?.name?.let { currentFamilyName = it }
+            }
+
             val familyActionInProgress = familyState.isLoading && familyState.family != null
             BackHandler(enabled = familyActionInProgress) {}
 
@@ -1311,7 +1451,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
                         state = familyState,
                         onLeave = familyViewModel::leaveFamily,
                         onDelete = familyViewModel::deleteFamily,
-                        onReload = familyViewModel::loadFamilyManagement
+                        onReload = familyViewModel::loadFamilyManagement,
+                        onRename = familyViewModel::renameFamily
                     )
                 }
             )

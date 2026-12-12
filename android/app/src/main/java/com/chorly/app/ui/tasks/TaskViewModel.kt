@@ -7,6 +7,7 @@ import com.chorly.app.data.remote.TaskApi
 import com.chorly.app.data.tasks.CreateTaskRequest
 import com.chorly.app.data.tasks.TaskResponse
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.ktor.client.plugins.ClientRequestException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -138,6 +139,23 @@ class TaskViewModel @Inject constructor(
         }
     }
 
+    // Редактирование задачи
+    fun updateTask(
+        taskId: Long,
+        name: String,
+        description: String?,
+        points: Int,
+        assigneeId: Long?,
+        dueAt: String?
+    ) {
+        performTaskAction(
+            taskId = taskId,
+            successText = "Задача обновлена"
+        ) {
+            taskApi.updateTask(taskId, name, description, points, assigneeId, dueAt)
+        }
+    }
+
     // Общая обработка действий с задачами
     private fun performTaskAction(
         taskId: Long,
@@ -180,6 +198,16 @@ class TaskViewModel @Inject constructor(
                 )
             } catch (exception: CancellationException) {
                 throw exception
+            } catch (exception: ClientRequestException) {
+                _uiState.value = _uiState.value.copy(
+                    isActionLoading = false,
+                    error = when (exception.response.status.value) {
+                        403 -> "Это задача другого участника"
+                        404 -> "Задача не найдена или уже удалена"
+                        409 -> "Задача уже в другом статусе"
+                        else -> "Не удалось выполнить действие"
+                    }
+                )
             } catch (exception: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isActionLoading = false,
