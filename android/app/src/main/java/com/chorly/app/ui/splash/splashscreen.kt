@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -24,7 +26,7 @@ private val SplashDark = Color(0xFF8060B8)
 private val SplashYellow = Color(0xFFFFD34E)
 
 @Composable
-fun SplashScreen() {
+fun SplashScreen(error: String?, onRetry: () -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -51,7 +53,7 @@ fun SplashScreen() {
             )
 
             Text(
-                text = "Chorely!",
+                text = stringResource(R.string.app_name),
                 fontSize = 48.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.White
@@ -89,15 +91,27 @@ fun SplashScreen() {
             contentScale = ContentScale.Fit
         )
 
-        // Индикатор загрузки
-        CircularProgressIndicator(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = maxHeight * 0.83f)
-                .size(48.dp),
-            color = Color.White,
-            trackColor = Color.White.copy(alpha = 0.35f),
-            strokeWidth = 4.dp
-        )
+        if (error == null) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = maxHeight * 0.83f)
+                    .size(48.dp),
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.35f),
+                strokeWidth = 4.dp
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(error, color = Color.White, textAlign = TextAlign.Center)
+                Button(onClick = onRetry) { Text("Повторить") }
+            }
+        }
     }
 }

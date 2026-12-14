@@ -58,15 +58,14 @@ class FamilyViewModel @Inject constructor(
         }
     }
 
-    fun loadCurrentFamily() {
+    fun loadCurrentFamily(knownFamilyId: Long? = null) {
         if (_uiState.value.isLoading) return
 
         viewModelScope.launch {
             _uiState.value = FamilyUiState(isLoading = true)
 
             try {
-                val profile: UserProfileResponse = authApi.getCurrentUser()
-                val familyId = profile.familyGroupId
+                val familyId = knownFamilyId ?: authApi.getCurrentUser().familyGroupId
 
                 if (familyId == null) {
                     _uiState.value = FamilyUiState(
@@ -83,6 +82,22 @@ class FamilyViewModel @Inject constructor(
                 _uiState.value = FamilyUiState(
                     error = exception.message ?: "Не удалось загрузить семью"
                 )
+            }
+        }
+    }
+
+    fun refreshFamilyDetails() {
+        if (_uiState.value.isLoading) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            try {
+                val familyId = authApi.getCurrentUser().familyGroupId
+                val family = familyId?.let { familyApi.getFamily(it) }
+                _uiState.value = FamilyUiState(family = family)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false)
             }
         }
     }
@@ -261,14 +276,14 @@ class FamilyViewModel @Inject constructor(
 
     fun renameFamily(name: String) {
         val state = _uiState.value
-        val familyGroupId = state.family?.familyGroupId ?: return
-        if (state.isLoading) return
+        val family = state.family ?: return
+        if (state.isLoading || family.ownerId != state.currentUserId) return
 
         viewModelScope.launch {
             _uiState.value = state.copy(isLoading = true, error = null)
             try {
-                familyApi.renameFamily(familyGroupId, name.trim())
-                _uiState.value = fetchFamilyManagement()
+                val renamed = familyApi.renameFamily(family.familyGroupId, name.trim())
+                _uiState.value = state.copy(family = renamed)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {

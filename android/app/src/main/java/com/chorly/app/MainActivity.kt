@@ -53,7 +53,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             ChorlyTheme {
                 AppNavHost(
-                    authCompleted = authCompleted
+                    authCompleted = authCompleted,
+                    onAuthHandled = { authCompleted = false }
                 )
             }
         }
@@ -89,6 +90,10 @@ class MainActivity : ComponentActivity() {
 
                 // Удаляем старые токены из кэша Ktor.
                 httpClient.authProvider<BearerAuthProvider>()?.clearToken()
+
+                if (this@MainActivity.intent === intent) {
+                    setIntent(Intent(intent).setData(null))
+                }
 
                 // Сообщаем навигации об успешной авторизации.
                 authCompleted = true

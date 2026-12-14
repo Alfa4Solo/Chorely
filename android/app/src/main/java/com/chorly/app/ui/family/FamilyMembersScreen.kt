@@ -82,7 +82,6 @@ fun FamilyMembersScreen(
     family: FamilyUi,
     members: List<FamilyMemberUi>,
     ratings: List<FamilyRatingUi>,
-    onBackClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onMemberClick: (Long) -> Unit = {},
     onCopyInviteCode: (String) -> Unit = {},
@@ -107,21 +106,7 @@ fun FamilyMembersScreen(
                 .height(58.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.75f))
-                    .clickable(onClick = onBackClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    color = DarkPurple,
-                    fontSize = 38.sp,
-                    lineHeight = 38.sp
-                )
-            }
+            Spacer(Modifier.width(42.dp))
 
             Text(
                 text = family.name,
