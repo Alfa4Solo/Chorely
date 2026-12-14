@@ -258,15 +258,6 @@ private fun RatingRow(
                     fontWeight = FontWeight.ExtraBold
                 )
             }
-
-            Spacer(Modifier.width(9.dp))
-
-            Text(
-                text = "›",
-                color = PointsPurple,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
         }
     }
 }
