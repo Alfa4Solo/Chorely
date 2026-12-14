@@ -12,6 +12,8 @@ import com.chorly.app.data.remote.AuthApi
 import com.chorly.app.data.remote.FamilyApi
 import com.chorly.app.data.remote.FamilyApiException
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,15 +91,39 @@ class FamilyViewModel @Inject constructor(
     fun refreshFamilyDetails() {
         if (_uiState.value.isLoading) return
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
-                val familyId = authApi.getCurrentUser().familyGroupId
-                val family = familyId?.let { familyApi.getFamily(it) }
-                _uiState.value = FamilyUiState(family = family)
+                val profile = authApi.getCurrentUser()
+                val familyId = profile.familyGroupId
+                if (familyId == null) {
+                    _uiState.value = FamilyUiState(error = "Ты пока не состоишь в семье")
+                    return@launch
+                }
+
+                val current = _uiState.value
+                if (current.family != null &&
+                    (current.currentUserId != profile.userId || current.family.familyGroupId != familyId)
+                ) {
+                    _uiState.value = FamilyUiState(isLoading = true, currentUserId = profile.userId)
+                }
+
+                val family = familyApi.getFamily(familyId)
+                val cached = _uiState.value
+                if (cached.family != null) {
+                    _uiState.value = cached.copy(family = family)
+                }
+                loadFamilyData(family, currentUserId = profile.userId)
             } catch (exception: CancellationException) {
                 throw exception
-            } catch (_: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false)
+            } catch (exception: Exception) {
+                val status = (exception as? ClientRequestException)?.response?.status
+                val cached = when (status) {
+                    HttpStatusCode.Unauthorized,
+                    HttpStatusCode.Forbidden,
+                    HttpStatusCode.NotFound -> FamilyUiState()
+                    else -> _uiState.value
+                }
+                _uiState.value = cached.copy(isLoading = false, error = "Не удалось обновить данные семьи")
             }
         }
     }
@@ -207,14 +233,15 @@ class FamilyViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadFamilyData(family: FamilyResponse) {
+    private suspend fun loadFamilyData(family: FamilyResponse, currentUserId: Long? = null) {
         val members = familyApi.getMembers(family.familyGroupId)
         val ratings = familyApi.getRating(family.familyGroupId)
 
         _uiState.value = FamilyUiState(
             family = family,
             members = members,
-            ratings = ratings
+            ratings = ratings,
+            currentUserId = currentUserId
         )
     }
     fun updateMemberRole(userId: Long, role: String) {

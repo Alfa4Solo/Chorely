@@ -104,10 +104,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
         mutableStateOf("")
     }
 
-    var currentFamilyName by rememberSaveable {
-        mutableStateOf("Наша семья")
-    }
-
     var createdFamily by remember {
         mutableStateOf<FamilyResponse?>(null)
     }
@@ -130,7 +126,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
 
     fun clearSessionAndNavigate(destination: String) {
         enteredEmail = ""
-        currentFamilyName = "Наша семья"
         createdFamily = null
         createdMembers = emptyList()
         createdRatings = emptyList()
@@ -236,7 +231,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
 
                 if (family != null && sessionState.profile?.familyGroupId != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = sessionFamilyState.members.map { member ->
                         FamilyMemberUi(
@@ -443,7 +437,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
 
                 if (family != null && !showExistingFamilyDialog) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = familyState.members.map { member ->
                         FamilyMemberUi(
@@ -581,7 +574,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
 
                 if (family != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = familyState.members.map { member ->
                         FamilyMemberUi(
@@ -646,31 +638,54 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
                 onPauseOrDispose {}
             }
 
-            LaunchedEffect(familyState.family) {
-                familyState.family?.let { family ->
+            val family = familyState.family
+            val members = remember(familyState.members) {
+                familyState.members.map { member ->
+                    FamilyMemberUi(
+                        userId = member.userId,
+                        email = member.email,
+                        name = member.name,
+                        role = member.role,
+                        roleDisplayName = member.roleDisplayName ?: member.role,
+                        isOwner = member.isOwner,
+                        familyJoinedAt = member.familyJoinedAt
+                    )
+                }
+            }
+            val ratings = remember(familyState.ratings) {
+                familyState.ratings.map { rating ->
+                    FamilyRatingUi(
+                        userId = rating.userId,
+                        name = rating.name,
+                        roleDisplayName = rating.roleDisplayName ?: "",
+                        points = rating.points,
+                        rank = rating.rank
+                    )
+                }
+            }
+
+            LaunchedEffect(family, members, ratings, familyState.currentUserId, familyState.error) {
+                if (family != null || familyState.currentUserId != null || familyState.error != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
+                    createdMembers = members
+                    createdRatings = ratings
                 }
             }
 
             FamilyMembersScreen(
-                family = createdFamily?.let { family ->
+                family = family?.let {
                     FamilyUi(
-                        familyGroupId = family.familyGroupId,
-                        name = family.name,
-                        ownerId = family.ownerId,
-                        inviteCode = family.inviteCode.orEmpty(),
-                        createdAt = family.createdAt
+                        familyGroupId = it.familyGroupId,
+                        name = it.name,
+                        ownerId = it.ownerId,
+                        inviteCode = it.inviteCode,
+                        createdAt = it.createdAt
                     )
-                } ?: FamilyUi(
-                    familyGroupId = 1L,
-                    name = currentFamilyName,
-                    ownerId = 1L,
-                    inviteCode = "AB12CD34",
-                    createdAt = ""
-                ),
-                members = createdMembers,
-                ratings = createdRatings,
+                },
+                members = members,
+                ratings = ratings,
+                error = familyState.error,
+                onRetry = familyViewModel::refreshFamilyDetails,
                 onCopyInviteCode = { code ->
                     scope.launch {
                         clipboard.setClipEntry(
@@ -756,7 +771,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
 
                 if (family != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = familyState.members.map { member ->
                         FamilyMemberUi(
@@ -1280,10 +1294,7 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
             }
 
             LaunchedEffect(familyState.family) {
-                familyState.family?.let { family ->
-                    createdFamily = family
-                    currentFamilyName = family.name
-                }
+                familyState.family?.let { createdFamily = it }
             }
 
             val familyActionInProgress = familyState.isLoading && familyState.family != null
@@ -1294,7 +1305,6 @@ fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
                     createdFamily = null
                     createdMembers = emptyList()
                     createdRatings = emptyList()
-                    currentFamilyName = "Наша семья"
                     wishToEdit = null
                     wishToPurchase = null
                     wishPurchaseCompleted = false
