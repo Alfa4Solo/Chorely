@@ -3,7 +3,6 @@ package com.chorly.app.navigation
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -41,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavHostController
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -77,9 +76,7 @@ import com.chorly.app.ui.tasks.TaskAssigneeUi
 import com.chorly.app.ui.points.PointsViewModel
 import com.chorly.app.ui.points.PointsScreen
 import com.chorly.app.ui.points.PointsHistoryScreen
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.chorly.app.ui.family.ProfileScreen
@@ -95,7 +92,7 @@ import com.chorly.app.ui.wishes.WishPurchaseScreen
 import com.chorly.app.ui.wishes.WishUi
 
 @Composable
-fun AppNavHost(authCompleted: Boolean = false) {
+fun AppNavHost(authCompleted: Boolean, onAuthHandled: () -> Unit) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -105,10 +102,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
     var enteredEmail by rememberSaveable {
         mutableStateOf("")
-    }
-
-    var currentFamilyName by rememberSaveable {
-        mutableStateOf("Наша семья")
     }
 
     var createdFamily by remember {
@@ -131,9 +124,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
         mutableStateOf(false)
     }
 
-    fun clearSessionAndOpenSignIn() {
+    fun clearSessionAndNavigate(destination: String) {
         enteredEmail = ""
-        currentFamilyName = "Наша семья"
         createdFamily = null
         createdMembers = emptyList()
         createdRatings = emptyList()
@@ -145,7 +137,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
         listOf(AppRoutes.FAMILY_MEMBERS, AppRoutes.TASKS, AppRoutes.POINTS, AppRoutes.WISHES)
             .forEach { navController.clearBackStack(it) }
 
-        navController.navigate(AppRoutes.EMAIL) {
+        navController.navigate(destination) {
             popUpTo(navController.graph.id) { inclusive = true }
             launchSingleTop = true
         }
@@ -162,92 +154,10 @@ fun AppNavHost(authCompleted: Boolean = false) {
         }
     }
 
-    // После входа по magic link смотрим на профиль и ведём туда,
-    // где реально нужен пользователь: вернувшийся попадает сразу
-    // в свою семью, без повторного онбординга.
-    val postAuthViewModel: AuthViewModel = hiltViewModel()
-    val postAuthState by postAuthViewModel.uiState.collectAsState()
-    val postAuthFamilyViewModel: FamilyViewModel = hiltViewModel()
-    val postAuthFamilyState by postAuthFamilyViewModel.uiState.collectAsState()
-
     LaunchedEffect(authCompleted) {
         if (authCompleted) {
-            enteredEmail = ""
-            currentFamilyName = "Наша семья"
-            createdFamily = null
-            createdMembers = emptyList()
-            createdRatings = emptyList()
-            showExistingFamilyDialog = false
-
-            postAuthViewModel.resetState()
-            postAuthViewModel.restoreSession()
-        }
-    }
-
-    LaunchedEffect(authCompleted, postAuthState.sessionChecked, postAuthState.profile) {
-        if (!authCompleted || !postAuthState.sessionChecked) return@LaunchedEffect
-
-        val profile = postAuthState.profile
-        val destination = when {
-            profile == null -> AppRoutes.EMAIL
-            profile.name.isBlank() -> AppRoutes.NAME
-            profile.familyGroupId == null -> AppRoutes.FAMILY_ONBOARDING
-            else -> null
-        }
-
-        if (destination != null) {
-            navController.navigate(destination) {
-                popUpTo(navController.graph.id) { inclusive = true }
-                launchSingleTop = true
-            }
-        } else {
-            postAuthFamilyViewModel.loadCurrentFamily()
-        }
-    }
-
-    LaunchedEffect(postAuthFamilyState.family) {
-        val family = postAuthFamilyState.family
-        if (!authCompleted || family == null) return@LaunchedEffect
-        if (postAuthState.profile?.familyGroupId == null) return@LaunchedEffect
-
-        createdFamily = family
-        currentFamilyName = family.name
-
-        createdMembers = postAuthFamilyState.members.map { member ->
-            FamilyMemberUi(
-                userId = member.userId,
-                email = member.email,
-                name = member.name,
-                role = member.role,
-                roleDisplayName = member.roleDisplayName ?: member.role,
-                isOwner = member.isOwner,
-                familyJoinedAt = member.familyJoinedAt
-            )
-        }
-
-        createdRatings = postAuthFamilyState.ratings.map { rating ->
-            FamilyRatingUi(
-                userId = rating.userId,
-                name = rating.name,
-                roleDisplayName = rating.roleDisplayName ?: "",
-                points = rating.points,
-                rank = rating.rank
-            )
-        }
-
-        navController.navigate(AppRoutes.FAMILY_MEMBERS) {
-            popUpTo(navController.graph.id) { inclusive = true }
-            launchSingleTop = true
-        }
-    }
-
-    LaunchedEffect(postAuthState.error) {
-        if (authCompleted && postAuthState.error != null) {
-            Toast.makeText(
-                context,
-                "Не удалось проверить вход. Проверьте интернет.",
-                Toast.LENGTH_LONG
-            ).show()
+            clearSessionAndNavigate(AppRoutes.SPLASH)
+            onAuthHandled()
         }
     }
 
@@ -273,15 +183,15 @@ fun AppNavHost(authCompleted: Boolean = false) {
             val sessionFamilyState by sessionFamilyViewModel.uiState.collectAsState()
 
             LaunchedEffect(Unit) {
-                delay(2.seconds)
                 sessionAuthViewModel.restoreSession()
             }
 
             LaunchedEffect(
                 sessionState.sessionChecked,
-                sessionState.profile
+                sessionState.profile,
+                sessionState.error
             ) {
-                if (sessionState.sessionChecked) {
+                if (sessionState.sessionChecked && sessionState.error == null) {
                     val profile = sessionState.profile
 
                     when {
@@ -310,7 +220,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
                         }
 
                         else -> {
-                            sessionFamilyViewModel.loadCurrentFamily()
+                            sessionFamilyViewModel.loadCurrentFamily(profile.familyGroupId)
                         }
                     }
                 }
@@ -321,7 +231,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
                 if (family != null && sessionState.profile?.familyGroupId != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = sessionFamilyState.members.map { member ->
                         FamilyMemberUi(
@@ -354,23 +263,21 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 }
             }
 
-            LaunchedEffect(sessionState.error) {
-                if (sessionState.error != null) {
-                    Toast.makeText(
-                        context,
-                        "Не удалось проверить вход. Проверьте интернет.",
-                        Toast.LENGTH_LONG
-                    ).show()
-
-                    navController.navigate(AppRoutes.EMAIL) {
-                        popUpTo(AppRoutes.SPLASH) {
-                            inclusive = true
-                        }
+            SplashScreen(
+                error = when {
+                    sessionState.error != null -> "Не удалось проверить вход. Проверьте подключение к интернету."
+                    sessionFamilyState.error != null -> "Не удалось загрузить семью. Проверьте подключение к интернету."
+                    else -> null
+                },
+                onRetry = {
+                    val familyId = sessionState.profile?.familyGroupId
+                    if (sessionFamilyState.error != null && familyId != null) {
+                        sessionFamilyViewModel.loadCurrentFamily(familyId)
+                    } else {
+                        sessionAuthViewModel.restoreSession()
                     }
                 }
-            }
-
-            SplashScreen()
+            )
         }
 
         // Ввод почты и отправка magic-link
@@ -419,94 +326,36 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
             val authViewModel: AuthViewModel = hiltViewModel(emailEntry)
 
-            // «Назад» возвращает на ввод email, а не закрывает приложение.
-            BackHandler {
+            val changeEmail: () -> Unit = {
                 authViewModel.resetState()
-                navController.popBackStack()
+                navController.popBackStack(AppRoutes.EMAIL, inclusive = false)
             }
-
-            // Список установленных почтовых приложений для собственного меню выбора.
-            var mailAppChoices by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+            BackHandler(onBack = changeEmail)
 
             CheckMailScreen(
                 email = enteredEmail,
                 onOpenMail = {
-                    val selector = Intent.makeMainSelectorActivity(
+                    val target = Intent.makeMainSelectorActivity(
                         Intent.ACTION_MAIN,
                         Intent.CATEGORY_APP_EMAIL
-                    )
-                    val packageManager = context.packageManager
-                    // Системный chooser молча открывает почту по умолчанию,
-                    // поэтому собираем список сами и показываем своё меню.
-                    val apps = packageManager
-                        .queryIntentActivities(selector, PackageManager.MATCH_ALL)
-                        .map { resolveInfo ->
-                            resolveInfo.loadLabel(packageManager).toString() to
-                                resolveInfo.activityInfo.packageName
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
+                        if (context.packageManager.queryIntentActivities(target.selector ?: target, 0).isEmpty()) {
+                            throw ActivityNotFoundException()
                         }
-                        .distinctBy { it.second }
-                        .sortedBy { it.first.lowercase() }
-                    when {
-                        apps.isEmpty() -> Toast.makeText(
+                        val chooser = Intent.createChooser(target, "Выберите почтовое приложение")
+                            .putExtra(Intent.EXTRA_AUTO_LAUNCH_SINGLE_CHOICE, false)
+                        context.startActivity(chooser)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
                             context,
                             "На устройстве не найдено почтовое приложение",
                             Toast.LENGTH_SHORT
                         ).show()
-                        apps.size == 1 -> {
-                            val launch = packageManager.getLaunchIntentForPackage(apps.first().second)
-                            if (launch != null) {
-                                context.startActivity(launch)
-                            }
-                        }
-                        else -> mailAppChoices = apps
                     }
                 },
-                onChangeEmail = {
-                    authViewModel.resetState()
-                    navController.popBackStack()
-                }
+                onChangeEmail = changeEmail
             )
-
-            if (mailAppChoices.isNotEmpty()) {
-                AlertDialog(
-                    onDismissRequest = { mailAppChoices = emptyList() },
-                    title = { Text("Выберите почтовое приложение") },
-                    text = {
-                        Column {
-                            mailAppChoices.forEach { (label, packageName) ->
-                                TextButton(
-                                    onClick = {
-                                        mailAppChoices = emptyList()
-                                        val launch = context.packageManager
-                                            .getLaunchIntentForPackage(packageName)
-                                        if (launch != null) {
-                                            context.startActivity(launch)
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                "Не удалось открыть $label",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = label,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = {
-                        TextButton(onClick = { mailAppChoices = emptyList() }) {
-                            Text("Отмена")
-                        }
-                    }
-                )
-            }
         }
 
         // Ввод имени
@@ -516,7 +365,12 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
             LaunchedEffect(nameState.isNameSaved) {
                 if (nameState.isNameSaved) {
-                    navController.navigate(AppRoutes.FAMILY_ONBOARDING) {
+                    val destination = if (nameState.profile?.familyGroupId != null) {
+                        AppRoutes.SPLASH
+                    } else {
+                        AppRoutes.FAMILY_ONBOARDING
+                    }
+                    navController.navigate(destination) {
                         popUpTo(AppRoutes.NAME) {
                             inclusive = true
                         }
@@ -583,7 +437,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
                 if (family != null && !showExistingFamilyDialog) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = familyState.members.map { member ->
                         FamilyMemberUi(
@@ -721,7 +574,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
                 if (family != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = familyState.members.map { member ->
                         FamilyMemberUi(
@@ -778,30 +630,62 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
         // Экран участников семьи
         composable(AppRoutes.FAMILY_MEMBERS) {
-            val authViewModel: AuthViewModel = hiltViewModel()
-            val authState by authViewModel.uiState.collectAsState()
+            val familyViewModel: FamilyViewModel = hiltViewModel()
+            val familyState by familyViewModel.uiState.collectAsState()
 
-            LaunchedEffect(Unit) {
-                authViewModel.restoreSession()
+            LifecycleResumeEffect(Unit) {
+                familyViewModel.refreshFamilyDetails()
+                onPauseOrDispose {}
             }
-            FamilyMembersScreen(
-                family = createdFamily?.let { family ->
-                    FamilyUi(
-                        familyGroupId = family.familyGroupId,
-                        name = family.name,
-                        ownerId = family.ownerId,
-                        inviteCode = family.inviteCode.orEmpty(),
-                        createdAt = family.createdAt
+
+            val family = familyState.family
+            val members = remember(familyState.members) {
+                familyState.members.map { member ->
+                    FamilyMemberUi(
+                        userId = member.userId,
+                        email = member.email,
+                        name = member.name,
+                        role = member.role,
+                        roleDisplayName = member.roleDisplayName ?: member.role,
+                        isOwner = member.isOwner,
+                        familyJoinedAt = member.familyJoinedAt
                     )
-                } ?: FamilyUi(
-                    familyGroupId = 1L,
-                    name = currentFamilyName,
-                    ownerId = 1L,
-                    inviteCode = "AB12CD34",
-                    createdAt = ""
-                ),
-                members = createdMembers,
-                ratings = createdRatings,
+                }
+            }
+            val ratings = remember(familyState.ratings) {
+                familyState.ratings.map { rating ->
+                    FamilyRatingUi(
+                        userId = rating.userId,
+                        name = rating.name,
+                        roleDisplayName = rating.roleDisplayName ?: "",
+                        points = rating.points,
+                        rank = rating.rank
+                    )
+                }
+            }
+
+            LaunchedEffect(family, members, ratings, familyState.currentUserId, familyState.error) {
+                if (family != null || familyState.currentUserId != null || familyState.error != null) {
+                    createdFamily = family
+                    createdMembers = members
+                    createdRatings = ratings
+                }
+            }
+
+            FamilyMembersScreen(
+                family = family?.let {
+                    FamilyUi(
+                        familyGroupId = it.familyGroupId,
+                        name = it.name,
+                        ownerId = it.ownerId,
+                        inviteCode = it.inviteCode,
+                        createdAt = it.createdAt
+                    )
+                },
+                members = members,
+                ratings = ratings,
+                error = familyState.error,
+                onRetry = familyViewModel::refreshFamilyDetails,
                 onCopyInviteCode = { code ->
                     scope.launch {
                         clipboard.setClipEntry(
@@ -874,7 +758,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 if (authState.profile?.familyGroupId != null) familyViewModel.loadCurrentFamily()
             }
             LaunchedEffect(deletionState.isComplete) {
-                if (deletionState.isComplete) clearSessionAndOpenSignIn()
+                if (deletionState.isComplete) clearSessionAndNavigate(AppRoutes.EMAIL)
             }
             LaunchedEffect(showDeletionDialog) {
                 if (showDeletionDialog && deletionState.profile == null) deletionViewModel.loadAccount()
@@ -887,7 +771,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
 
                 if (family != null) {
                     createdFamily = family
-                    currentFamilyName = family.name
 
                     createdMembers = familyState.members.map { member ->
                         FamilyMemberUi(
@@ -1410,8 +1293,8 @@ fun AppNavHost(authCompleted: Boolean = false) {
                 familyViewModel.loadFamilyManagement()
             }
 
-            LaunchedEffect(familyState.family?.name) {
-                familyState.family?.name?.let { currentFamilyName = it }
+            LaunchedEffect(familyState.family) {
+                familyState.family?.let { createdFamily = it }
             }
 
             val familyActionInProgress = familyState.isLoading && familyState.family != null
@@ -1422,7 +1305,6 @@ fun AppNavHost(authCompleted: Boolean = false) {
                     createdFamily = null
                     createdMembers = emptyList()
                     createdRatings = emptyList()
-                    currentFamilyName = "Наша семья"
                     wishToEdit = null
                     wishToPurchase = null
                     wishPurchaseCompleted = false
@@ -1435,7 +1317,7 @@ fun AppNavHost(authCompleted: Boolean = false) {
             }
 
             LaunchedEffect(isLoggedOut) {
-                if (isLoggedOut) clearSessionAndOpenSignIn()
+                if (isLoggedOut) clearSessionAndNavigate(AppRoutes.EMAIL)
             }
 
             SettingsScreen(

@@ -65,7 +65,7 @@ delete:
 patch:
   operationId: renameFamily
   summary: Переименовать семью
-  description: Меняет название семьи. Доступно только участникам с ролью parent.
+  description: Меняет название семьи. Доступно только текущему владельцу семьи.
   tags: [Family]
   security:
     - bearerAuth: []

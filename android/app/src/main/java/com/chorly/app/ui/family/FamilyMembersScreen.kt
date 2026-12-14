@@ -79,10 +79,11 @@ private val AppFont = FontFamily.SansSerif
 
 @Composable
 fun FamilyMembersScreen(
-    family: FamilyUi,
+    family: FamilyUi?,
     members: List<FamilyMemberUi>,
     ratings: List<FamilyRatingUi>,
-    onBackClick: () -> Unit = {},
+    error: String?,
+    onRetry: () -> Unit,
     onSettingsClick: () -> Unit = {},
     onMemberClick: (Long) -> Unit = {},
     onCopyInviteCode: (String) -> Unit = {},
@@ -107,24 +108,10 @@ fun FamilyMembersScreen(
                 .height(58.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.75f))
-                    .clickable(onClick = onBackClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "‹",
-                    color = DarkPurple,
-                    fontSize = 38.sp,
-                    lineHeight = 38.sp
-                )
-            }
+            Spacer(Modifier.width(42.dp))
 
             Text(
-                text = family.name,
+                text = family?.name ?: "Семья",
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 10.dp),
@@ -153,52 +140,68 @@ fun FamilyMembersScreen(
             }
         }
 
-        Text(
-            text = "Участники семьи (${members.size})",
-            modifier = Modifier.padding(start = 23.dp, top = 18.dp, bottom = 8.dp),
-            color = DarkPurple,
-            fontFamily = AppFont,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(
-                start = 18.dp,
-                end = 18.dp,
-                bottom = 12.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            itemsIndexed(
-                items = members,
-                key = { _, member -> member.userId }
-            ) { _, member ->
-                val rating = ratingByUserId[member.userId]
-
-                MemberRow(
-                    member = member,
-                    points = rating?.points,
-                    onClick = { onMemberClick(member.userId) }
-                )
+        if (family == null) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (error == null) {
+                    CircularProgressIndicator(color = Purple)
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(error, color = DarkPurple, textAlign = TextAlign.Center)
+                        TextButton(onClick = onRetry) { Text("Повторить") }
+                    }
+                }
             }
-        }
+        } else {
+            Text(
+                text = "Участники семьи (${members.size})",
+                modifier = Modifier.padding(start = 23.dp, top = 18.dp, bottom = 8.dp),
+                color = DarkPurple,
+                fontFamily = AppFont,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
 
-        family.inviteCode?.let { code ->
-            InviteCodeCard(
-                code = code,
-                onCopy = { onCopyInviteCode(code) },
-                onInviteFriends = onCopyInviteLink,
-                modifier = Modifier.padding(
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(
                     start = 18.dp,
                     end = 18.dp,
-                    top = 2.dp,
-                    bottom = 10.dp
+                    bottom = 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(
+                    items = members,
+                    key = { _, member -> member.userId }
+                ) { _, member ->
+                    val rating = ratingByUserId[member.userId]
+
+                    MemberRow(
+                        member = member,
+                        points = rating?.points,
+                        onClick = { onMemberClick(member.userId) }
+                    )
+                }
+            }
+
+            family.inviteCode?.takeIf { it.isNotBlank() }?.let { code ->
+                InviteCodeCard(
+                    code = code,
+                    onCopy = { onCopyInviteCode(code) },
+                    onInviteFriends = onCopyInviteLink,
+                    modifier = Modifier.padding(
+                        start = 18.dp,
+                        end = 18.dp,
+                        top = 2.dp,
+                        bottom = 10.dp
+                    )
                 )
-            )
+            }
         }
 
         ChorlyBottomBar(

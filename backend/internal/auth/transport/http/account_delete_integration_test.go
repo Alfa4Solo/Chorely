@@ -19,6 +19,7 @@ import (
 	authRepo "chorly/m/internal/auth/repository"
 	authService "chorly/m/internal/auth/service"
 	"chorly/m/internal/auth/token"
+	"chorly/m/internal/family"
 	familyRepo "chorly/m/internal/family/repository"
 	"chorly/m/internal/middleware"
 	pointsRepo "chorly/m/internal/points/repository"
@@ -154,6 +155,19 @@ func TestAccountDeletionPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, userID := range []int64{successor, child} {
+		if _, err := families.UpdateFamilyName(ctx, userID, group.ID, "Forbidden"); !errors.Is(err, family.ErrForbidden) {
+			t.Fatalf("rename as non-owner %d: got %v, want forbidden", userID, err)
+		}
+	}
+	if _, err := families.UpdateFamilyName(ctx, owner, group.ID, "Renamed family"); err != nil {
+		t.Fatalf("rename as owner: %v", err)
+	}
+	reloaded, err := families.GetFamilyByID(ctx, group.ID)
+	if err != nil || reloaded.Name != "Renamed family" {
+		t.Fatalf("reload renamed family: %+v, %v", reloaded, err)
+	}
+
 	completed := readID("INSERT INTO tasks (family_group_id,creator_id,assignee_id,task_name,status,points) VALUES ($1,$2,$2,'Done','done',10) RETURNING task_id", group.ID, owner)
 	active := readID("INSERT INTO tasks (family_group_id,creator_id,assignee_id,task_name,status) VALUES ($1,$2,$2,'Active','pending_approve') RETURNING task_id", group.ID, owner)
 	wish := readID("INSERT INTO wishes (family_group_id,created_by,approved_by,title,status) VALUES ($1,$2,$2,'Wish','purchased') RETURNING wish_id", group.ID, owner)
@@ -198,6 +212,12 @@ func TestAccountDeletionPostgres(t *testing.T) {
 	request("GET", "/protected", successorJWT, 204, "")
 	if got := readID("SELECT owner_user_id FROM family_groups WHERE family_group_id=$1", group.ID); got != successor {
 		t.Fatal("wrong new owner")
+	}
+	if _, err := families.UpdateFamilyName(ctx, owner, group.ID, "Forbidden"); !errors.Is(err, family.ErrForbidden) {
+		t.Fatalf("rename as former owner: got %v, want forbidden", err)
+	}
+	if _, err := families.UpdateFamilyName(ctx, successor, group.ID, "New owner's family"); err != nil {
+		t.Fatalf("rename after ownership transfer: %v", err)
 	}
 	if got := readID("SELECT count(*) FROM users WHERE user_id=$1", owner); got != 0 {
 		t.Fatal("account was not removed")

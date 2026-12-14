@@ -389,6 +389,8 @@ fun PointsHistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(PointsBackground)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 18.dp)
     ) {
         TextButton(

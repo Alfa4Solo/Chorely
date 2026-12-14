@@ -61,7 +61,6 @@ fun FamilyActions(
     }
 
     val isOwner = family.ownerId == state.currentUserId
-    val isParent = state.members.firstOrNull { it.userId == state.currentUserId }?.role == "parent"
     val candidates = state.members.filter { it.role == "parent" && it.userId != state.currentUserId }
     var action by remember(family.familyGroupId, isOwner, candidates) {
         mutableStateOf<FamilyAction?>(null)
@@ -73,7 +72,7 @@ fun FamilyActions(
     val destructive = Color(0xFFE34D5B)
     val buttonShape = RoundedCornerShape(18.dp)
 
-    if (isParent) {
+    if (isOwner) {
         OutlinedButton(
             onClick = { showRenameDialog = true },
             enabled = !state.isLoading,
@@ -91,7 +90,7 @@ fun FamilyActions(
         enabled = !state.isLoading,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = if (isParent) 10.dp else 20.dp)
+            .padding(top = if (isOwner) 10.dp else 20.dp)
             .heightIn(min = 54.dp),
         shape = buttonShape,
         border = BorderStroke(1.dp, purple.copy(alpha = if (state.isLoading) 0.35f else 1f)),
@@ -111,7 +110,7 @@ fun FamilyActions(
         }
     }
 
-    if (showRenameDialog) {
+    if (isOwner && showRenameDialog) {
         var newName by rememberSaveable { mutableStateOf(family.name) }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },

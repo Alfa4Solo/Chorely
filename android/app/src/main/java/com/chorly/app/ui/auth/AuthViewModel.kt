@@ -7,6 +7,8 @@ import com.chorly.app.data.auth.TokenStorage
 import com.chorly.app.data.auth.UserProfileResponse
 import com.chorly.app.data.remote.AuthApi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +36,8 @@ class AuthViewModel @Inject constructor(
 
     // Проверка сохранённой авторизации при запуске приложения
     fun restoreSession() {
-        if (_uiState.value.sessionChecked || _uiState.value.isLoading) return
+        val state = _uiState.value
+        if (state.isLoading || (state.sessionChecked && state.error == null)) return
 
         viewModelScope.launch {
             _uiState.value = AuthUiState(isLoading = true)
@@ -60,13 +63,13 @@ class AuthViewModel @Inject constructor(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                // Не удаляем токены при обычной сетевой ошибке.
-                // Если refresh-токен недействителен, NetworkModule
-                // сам очистит их.
+                val unauthorized = exception is ClientRequestException &&
+                    exception.response.status == HttpStatusCode.Unauthorized
                 _uiState.value = AuthUiState(
                     sessionChecked = true,
-                    error = exception.message
-                        ?: "Не удалось восстановить вход"
+                    error = if (unauthorized) null else {
+                        exception.message ?: "Не удалось восстановить вход"
+                    }
                 )
             }
         }

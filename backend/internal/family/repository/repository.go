@@ -217,11 +217,22 @@ func (r *FamilyRepository) UpdateMemberRoleName(ctx context.Context, requesterID
 }
 
 func (r *FamilyRepository) UpdateFamilyName(ctx context.Context, requesterID, familyGroupID int64, name string) (*models.Family, error) {
-	tx, err := r.beginMemberUpdate(ctx, requesterID, familyGroupID)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("begin rename family transaction: %w", err)
 	}
 	defer tx.Rollback()
+
+	var ownerID int64
+	if err := tx.QueryRowContext(ctx, LockFamilyOwnerForUpdate, familyGroupID).Scan(&familyGroupID, &ownerID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, family.ErrFamilyNotFound
+		}
+		return nil, fmt.Errorf("lock family: %w", err)
+	}
+	if ownerID != requesterID {
+		return nil, family.ErrForbidden
+	}
 
 	familyGroup, err := scanFamily(tx.QueryRowContext(ctx, UpdateFamilyName, familyGroupID, name))
 	if err != nil {
